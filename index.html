@@ -9,9 +9,9 @@
 @font-face{font-family:'Barlow';font-weight:400 500;font-display:swap;src:url(b400.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(b600.woff2) format('woff2')}
 @font-face{font-family:'Barlow Condensed';font-weight:600 700;font-display:swap;src:url(c700.woff2) format('woff2')}
-:root{color-scheme:light;--yel:#ffd12e;--bg:#fff;--ink:#11162b;--soft:#51597a;--line:#d5d9e6;--field:#f1f3f8;--blue:#173fae;--link:#173fae;--red:#c8202c;--ok:#14713f;--s1:#f47230;--s2:#00b894}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50;--s1:#e76624;--s2:#00a888}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50;--s1:#e76624;--s2:#00a888}
+:root{color-scheme:light;--yel:#ffd12e;--bg:#fff;--ink:#11162b;--soft:#51597a;--line:#d5d9e6;--field:#f1f3f8;--blue:#173fae;--link:#173fae;--red:#c8202c;--ok:#14713f;--s0:#257de0;--s1:#f47230;--s2:#00b894}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50;--s0:#338ced;--s1:#e76624;--s2:#00a888}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50;--s0:#338ced;--s1:#e76624;--s2:#00a888}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding:72px 0 160px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -393,7 +393,7 @@ function vEvo(){
   h+=profBox();
   if(w.length)h+='<p class="soft small">Poids, kg</p><svg class="chart" data-c="kg"></svg>';
   if(M.some(m=>m.cm!=null))h+='<p class="soft small">Tour de taille, cm</p><svg class="chart" data-c="cm"></svg>';
-  if(M.some(m=>m.mg!=null||m.mp!=null))h+='<p class="soft small">Composition, % du poids</p>'+compLeg()+'<svg class="chart" data-c="comp"></svg>';
+  if(M.some(m=>m.mg!=null||m.mp!=null))h+=`<p class="soft small">Composition${kgV()?', kg':', % du poids'}</p>`+compLeg()+'<svg class="chart" data-c="comp"></svg>';
   if(M.length)h+=`<details><summary>Toutes les mesures (${M.length})</summary><div>${M.slice().reverse().map(m=>`<div class="pick"><span>${fd(m.date)}<br><b>${[m.kg!=null&&nf(m.kg)+' kg',m.cm!=null&&nf(m.cm)+' cm de tour',m.mg!=null&&nf(m.mg)+' % de graisse',m.mp!=null&&nf(m.mp)+' % de muscle'+(m.kg?' (≈ '+nf(m.mp*m.kg/100)+' kg)':''),/* ancien champ en kg */m.mm!=null&&nf(m.mm)+' kg de muscle'].filter(Boolean).join(', ')}</b></span><button class="del" data-act="mDel" data-id="${m.date}" data-arm>Supprimer</button></div>`).join('')}</div></details>`;
   h+=puEvo()+wkBars()+kcalBox()+'<h2>Force par exercice</h2>';
   if(exSel){const q=hist(names[exSel]);h+=`<label>Exercice<select id="exSel">${Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${esc(k)}" ${k===exSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">Maximum estimé sur une répétition, kg (formule d’Epley : une estimation, pas une mesure)</p><svg class="chart" data-c="ex"></svg>${q.slice(0,5).map(x=>`<div class="pick"><span>${fd(x.date)}</span><b>${setTxt(x)}</b></div>`).join('')}`}
@@ -406,16 +406,21 @@ function vEvo(){
   return[`<h1>Évolution</h1><div class="nums" style="--soft:#dfe7ff"><div><div class="big">${H.filter(s=>s.date>=iso(l30)).length}</div><span>séances en 30 jours</span></div><div><div class="big">${lw?nf(lw.kg):'–'}</div><span>kg, dernier poids</span></div><div><div class="big">${lw&&w.length>1?(lw.kg-w[0].kg>0?'+':'')+nf(lw.kg-w[0].kg):'–'}</div><span>kg depuis le début</span></div></div>`,h];
 }
 /* Séries d'un graphique : [{p:[[date,valeur]],c:couleur,f:forme}] ; un seul axe, une seule unité */
-const COMP=[['mg','Masse grasse','var(--s1)','o'],['mp','Masse musculaire','var(--s2)','s']];
+/* Composition : en % (graisse, muscle) ou en kg (poids, et graisse et muscle convertis le même jour) */
+const COMP=[['mg','Masse grasse','var(--s1)','o'],['mp','Masse musculaire','var(--s2)','s']],kgV=()=>draft.compU==='kg';
 const mSer=k=>Object.entries(S.measures).filter(([,m])=>m[k]!=null).map(([d,m])=>[d,m[k]]);
-function compLeg(){const M=Object.entries(S.measures).sort((a,b)=>a[0]<b[0]?-1:1);return`<div class="leg">${COMP.filter(([k])=>M.some(([,m])=>m[k]!=null)).map(([k,n,c,f])=>{const l=M.filter(([,m])=>m[k]!=null).pop()[1][k];return`<span><svg width="14" height="14" aria-hidden="true">${f==='s'?`<rect x="2" y="2" width="10" height="10" rx="2" fill="${c}"/>`:`<circle cx="7" cy="7" r="5.5" fill="${c}"/>`}</svg>${n} <b>${nf(l)} %</b></span>`}).join('')}</div>`}
+const kSer=k=>Object.entries(S.measures).filter(([,m])=>m[k]!=null&&m.kg!=null).map(([d,m])=>[d,Math.round(m[k]*m.kg)/100]);
+const compSer=()=>kgV()?[{p:mSer('kg'),n:'Poids',c:'var(--s0)',f:'d'},...COMP.map(([q,n,c,f])=>({p:kSer(q),n,c,f}))]:COMP.map(([q,n,c,f])=>({p:mSer(q),n,c,f}));
+const mark=(f,x,y,r,c)=>f==='s'?`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" rx="1.5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`:f==='d'?`<path d="M${x} ${y-r*1.35}L${x+r*1.35} ${y}L${x} ${y+r*1.35}L${x-r*1.35} ${y}Z" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`:`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`;
+function compLeg(){const u=kgV()?'kg':'%',L=compSer().filter(x=>x.p.length).map(x=>{x.p.sort((a,b)=>a[0]<b[0]?-1:1);return x}),miss=kgV()&&L.length<2;
+  return`<div class="seg" style="grid-template-columns:repeat(2,minmax(0,90px));margin:6px 0" role="group" aria-label="Unité">${['%','kg'].map(v=>`<button data-act="compU" data-u="${v}" aria-pressed="${v===u}">En ${v}</button>`).join('')}</div>${L.some(x=>x.p.length>1)?`<p class="soft small" style="margin:0">Entre parenthèses : variation depuis le ${fd(L.flatMap(x=>x.p.map(q=>q[0])).sort()[0])}.</p>`:''}<div class="leg">${L.map(({p,n,c,f})=>`<span><svg width="16" height="16" aria-hidden="true" style="overflow:visible">${mark(f,8,8,5,c).replace(/stroke="var\(--bg\)" stroke-width="2"/,'')}</svg>${n} <b>${nf(p[p.length-1][1])} ${u}</b>${p.length>1?` <span class="soft">(${(d=>(d>0?'+':d<0?'−':'±')+nf(Math.abs(d)))(Math.round((p[p.length-1][1]-p[0][1])*10)/10)})</span>`:''}</span>`).join('')}</div>${miss?'<p class="soft small">Pour les kg de graisse et de muscle, note ton poids le même jour que la balance.</p>':''}`}
 function charts(){document.querySelectorAll('.chart').forEach(v=>{
   const k=v.dataset.c;let p,L;
   if(k==='ex'){const m={};hist(exSel).forEach(h=>{m[h.date]=Math.max(m[h.date]||0,...h.sets.map(e1))});p=Object.entries(m)}
   else if(k==='car'){const m={};car().filter(c=>c.act===cSel&&perf(c)).forEach(c=>m[c.date]=Math.max(m[c.date]||0,perf(c).v));p=Object.entries(m)}
   else if(k==='cmax'){const m={};car().filter(c=>c.act===cSel&&c.vm).forEach(c=>m[c.date]=Math.max(m[c.date]||0,c.vm));p=Object.entries(m)}
   else if(k==='pu')p=puDays().map(d=>[d,puSum(d)]);
-  else if(k==='comp')L=COMP.map(([q,n,c,f])=>({p:mSer(q),c,f,n})).filter(x=>x.p.length);
+  else if(k==='comp')L=compSer().filter(x=>x.p.length);
   else p=mSer(k);
   L=L||[{p,c:'var(--link)',f:'o'}];L.forEach(x=>x.p.sort((a,b)=>a[0]<b[0]?-1:1));const A=L.flatMap(x=>x.p),W=v.clientWidth,H=200;if(!A.length||!W)return;
   const ds=A.map(q=>q[0]).sort(),d0=ds[0],d1=ds[ds.length-1];
@@ -423,7 +428,7 @@ function charts(){document.querySelectorAll('.chart').forEach(v=>{
   const ys=A.map(q=>q[1]);let lo=Math.min(...ys),hi=Math.max(...ys);const m=Math.max(1,(hi-lo)*.15);lo=Math.max(0,lo-m);hi+=m;
   const t0=+day(d0),t1=+day(d1),X=d=>t1===t0?W/2:46+(day(d)-t0)/(t1-t0)*(W-64),Y=y=>H-28-(y-lo)/(hi-lo)*(H-56);
   let g=[lo,(lo+hi)/2,hi].map(y=>`<line x1="42" x2="${W}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="0" y="${Y(y)+4}">${nf(y)}</text>`).join('');
-  L.forEach(({p,c,f})=>{const r=p.length>40?2:4;g+=`<polyline points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`+p.map(q=>f==='s'?`<rect x="${X(q[0])-r}" y="${Y(q[1])-r}" width="${2*r}" height="${2*r}" rx="1.5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`:`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${r}" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`).join('')});
+  L.forEach(({p,c,f})=>{const r=p.length>40?2:4;g+=`<polyline points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`+p.map(q=>mark(f,X(q[0]),Y(q[1]),r,c)).join('')});
   g+=t1===t0?`<text x="${W/2}" y="${H-4}" text-anchor="middle">${fd(d0)}</text>`:`<text x="42" y="${H-4}">${fd(d0)}</text><text x="${W}" y="${H-4}" text-anchor="end">${fd(d1)}</text>`;
   v.innerHTML=g})}
 const ro=new ResizeObserver(()=>charts());ro.observe($('#main'));
@@ -493,6 +498,7 @@ document.addEventListener('click',ev=>{
       for(const k in F){const[id,lo,hi,t]=F[k],v=num($('#'+id).value);if(!v)continue;if(v<lo||v>hi){$('#'+id).classList.add('bad');return msg(t)}o[k]=v;any=true}
       if(!any)return msg('Indique au moins une mesure.');if(o.mp&&o.mg&&o.mp+o.mg>100){$('#mMm').classList.add('bad');return msg('Masse grasse et masse musculaire dépassent 100 % à elles deux. Vérifie les valeurs.')}if(o.mp)delete o.mm;
       for(const k of['mKg','mCm','mMg','mMm','mDate'])delete draft[k];saveDraft();put('measures',d,o);render()},
+    compU(){draft.compU=b.dataset.u;saveDraft();render()},
     puAdd(){const v=num($('#uN').value),t=iso(new Date()),d=$('#uD')?.value||t,e=v&&v<=1000&&v===Math.round(v)?d>t?'Cette date est dans le futur.':'':'Indique un nombre de répétitions.';if(e){$('#uMsg').textContent=e;return}
       delete draft.uN;delete draft.uD;saveDraft();put('daily',d,{sets:[...pu(d),v]});render()},
     puUndo(){const d=iso(new Date()),s=pu(d).slice(0,-1);if(s.length)put('daily',d,{sets:s});else del('daily',d);render()},
