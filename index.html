@@ -263,12 +263,21 @@ function metOf(c){const v=c.km&&c.min?c.km/c.min*60:0;switch(c.act){
   case'Rameur':return v?lerp(ROW,2.8*(v/3.6)**3):5;
   case'Natation':return v?lerp(SWIM,v*1000/60):5.8}return null}
 /* Dernier poids noté à cette date, sinon le premier noté ensuite */
-function kgAt(d){const M=Object.entries(S.measures).filter(([,m])=>m.kg!=null).sort((a,b)=>a[0]<b[0]?-1:1);return(M.filter(([k])=>k<=d).pop()||M[0]||[])[1]?.kg??null}
+function mAt(d,k){const M=Object.entries(S.measures).filter(([,m])=>m[k]!=null).sort((a,b)=>a[0]<b[0]?-1:1);return(M.filter(([q])=>q<=d).pop()||M[0]||[])[1]?.[k]??null}
+const kgAt=d=>mAt(d,'kg');
 const kcalNet=(met,kg,min)=>met&&kg&&min?(met-1)*kg*min/60:null;
 const kcalCar=c=>kcalNet(metOf(c),kgAt(c.date||iso(new Date())),c.min);
 /* Durée de séance invraisemblable (saisie après coup, séance oubliée ouverte) : 3 min par série */
 function liftMin(s){const n=s.entries.flatMap(oks).length,m=(s.end-s.start)/6e4;return!n?{m:0}:s.min?{m:s.min}:m>=n&&m<=180?{m}:{m:n*3,est:true}}
-const kcalLift=s=>kcalNet(LIFT,kgAt(s.date),liftMin(s).m);
+/* Kilos déplacés : deux haltères comptés, assistance exclue */
+const volOf=s=>s.entries.reduce((a,e)=>{const c=cat(e.name);if(c&&(c.k==='c'||c.s==='assisted-pull-up'))return a;
+  return a+oks(e).reduce((v,x)=>v+(x.kg||0)*(x.reps||0),0)*(c&&c.k==='h'&&!/goblet/i.test(e.name)?2:1)},0);
+/* Masse grasse : valeur saisie, sinon RFM (Woolcott et Bergman, 2018) d'après la taille et le tour de taille */
+function fatAt(d){const p=S.prefs.profil||{};if(p.bf)return p.bf;const w=mAt(d,'cm');if(!p.h||!w||!p.sx)return null;const f=(p.sx==='f'?76:64)-20*p.h/w;return f>=3&&f<=65?f:null}
+/* Lytle et coll., 2019 : kcal nettes d'une séance complète. Écartée sous 12 séries, la formule supposant une séance entière */
+function lytle(s){const p=S.prefs.profil||{},kg=kgAt(s.date),bf=fatAt(s.date);if(!p.h||!p.y||!kg||bf==null||s.entries.flatMap(oks).length<12)return null;
+  const g=kg*bf/100,v=.874*p.h-.596*(day(s.date).getFullYear()-p.y)-1.016*g+1.638*(kg-g)+2.461*volOf(s)/1000-110.742;return v>0?v:null}
+const kcalLift=s=>lytle(s)??kcalNet(LIFT,kgAt(s.date),liftMin(s).m);
 const kc=v=>'≈ '+Math.round(v/10)*10+' kcal';
 /* Lit le formulaire : {o} ou {err,f} */
 function carRead(){const a=ACT[$('#kAct').value],mi=num($('#kMin').value)||0,se=num($('#kSec').value)||0,k=num($('#kKm').value),x=$('#kX')&&num($('#kX').value);
@@ -291,6 +300,8 @@ function wkBars(){const C=car();if(!C.length)return'';const t={},d=day(wkOf(iso(
   for(let i=0;i<8;i++){W.unshift(iso(d));d.setDate(d.getDate()-7)}const mx=Math.max(goal(),...W.map(w=>t[w]||0));
   return`<h2>Cardio</h2><p class="soft small">Minutes par semaine, semaine du</p>${W.map(w=>`<div class="wk"><span>${day(w).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><div><i style="width:${(t[w]||0)/mx*100}%"></i></div><b>${nf(Math.round(t[w]||0))}</b></div>`).join('')}`+(()=>{const N=[...new Set(C.filter(perf).map(c=>c.act))];if(!N.length)return'';if(!N.includes(cSel))cSel=N[0];const L=C.filter(c=>c.act===cSel&&perf(c));
     return`<label style="margin-top:18px">Activité<select id="cSel">${N.map(n=>`<option ${n===cSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">${actOf(cSel).m==='min'?'Étages par minute':'Vitesse moyenne, km/h'}</p><svg class="chart" data-c="car"></svg>${L.some(c=>c.vm)?'<p class="soft small">Vitesse max, km/h</p><svg class="chart" data-c="cmax"></svg>':''}`})()}
+function profBox(){const p=S.prefs.profil||{},d=iso(new Date()),f=fatAt(d),z=v=>v==null?'':String(v).replace('.',','),no=[!p.h&&'ta taille',!p.y&&'ton année de naissance',f==null&&(p.bf||p.sx?'ton tour de taille, noté en haut de cette page':'ton tour de taille et le choix homme ou femme, ou ta masse grasse')].filter(Boolean);
+  return`<details id="prof" ${profOpen?'open':''}><summary>Affiner la musculation : ${no.length?'à compléter':'actif'}</summary><div><p>Avec ces données, le calcul utilise tes charges et tes répétitions.</p><div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label>Taille (cm)<input id="pH" inputmode="decimal" autocomplete="off" value="${z(p.h)}"></label><label>Année de naissance<input id="pY" inputmode="numeric" autocomplete="off" value="${z(p.y)}"></label><label>Formule<select id="pS"><option value="">Choisir</option><option value="h" ${p.sx==='h'?'selected':''}>Homme</option><option value="f" ${p.sx==='f'?'selected':''}>Femme</option></select></label><label>Masse grasse (%)<input id="pB" inputmode="decimal" autocomplete="off" value="${z(p.bf)}"></label></div><p class="soft small">Masse grasse : facultatif. Vide, l’app l’estime avec ta taille et ton tour de taille.${f!=null&&!p.bf?' Estimation actuelle : '+nf(f)+' %.':''}</p>${no.length?`<p class="warn">Il manque ${no.join(' et ')}.</p>`:''}<p id="pMsg" role="alert"></p><div class="row"><button class="pri" data-act="pSave">Enregistrer</button></div></div></details>`}
 function kcalBox(){
   const H=done(),C=car();if(!H.length&&!C.length)return'';
   if(!kgAt(iso(new Date())))return'<h2>Calories estimées</h2><p>Note ton poids ci-dessus : le calcul en dépend.</p>';
@@ -298,7 +309,7 @@ function kcalBox(){
   const d=day(wkOf(iso(new Date()))),W=[];for(let i=0;i<8;i++){W.unshift(iso(d));d.setDate(d.getDate()-7)}
   const T=w=>t[w]?t[w].l+t[w].c:0,R=v=>Math.round(v/10)*10,mx=Math.max(1,...W.map(T)),n=t[W[7]]||{l:0,c:0},no=C.filter(c=>!kcalCar(c)).length;
   return`<h2>Calories estimées</h2><p>Cette semaine : <b id="kcW">${kc(n.l+n.c)}</b> en plus du repos, dont ${R(n.l)} en musculation et ${R(n.c)} en cardio.</p><p class="soft small">kcal par semaine, semaine du</p>${W.map(w=>`<div class="wk kc"><span>${day(w).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><div><i style="width:${T(w)/mx*100}%"></i></div><b>${R(T(w))}</b></div>`).join('')}${no?`<p class="soft small">${no} séance${no>1?'s':''} de cardio non comptée${no>1?'s':''} : distance manquante ou activité « Autre ».</p>`:''}
-  <details><summary>Comment c’est calculé</summary><div><p>(MET − 1) × poids en kg × heures. Le MET est l’intensité moyenne de l’activité ; on retire 1 pour ne pas compter ce que tu dépenses déjà au repos. Une machine de cardio qui compte aussi le repos affichera davantage.</p><p>MET du Compendium of Physical Activities 2024 : marche, course, natation et rameur selon la vitesse ; vélo 6,8, elliptique 5, escalier 9,3, musculation 3,5, sans tenir compte de la résistance ni des charges. La pente vient de l’équation de l’ACSM : elle surestime si tu te tiens aux barres.</p><p>Pour la musculation, la durée va du début à la fin de la séance, repos compris. Si elle est invraisemblable, l’app compte 3 minutes par série ; tu peux la corriger dans la séance.</p><p>Ce sont des moyennes de population : ta dépense réelle peut s’en écarter nettement. Sers-t’en pour comparer tes semaines, pas pour décider combien manger ; pour ça, regarde la tendance de ton poids.</p></div></details>`}
+  ${profBox()}<details><summary>Comment c’est calculé</summary><div><p>(MET − 1) × poids en kg × heures. Le MET est l’intensité moyenne de l’activité ; on retire 1 pour ne pas compter ce que tu dépenses déjà au repos. Une machine de cardio qui compte aussi le repos affichera davantage.</p><p>MET du Compendium of Physical Activities 2024 : marche, course, natation et rameur selon la vitesse ; vélo 6,8, elliptique 5, escalier 9,3, sans tenir compte de la résistance. La pente vient de l’équation de l’ACSM : elle surestime si tu te tiens aux barres.</p><p>Musculation, avec ton profil rempli et au moins 12 séries : formule de Lytle et coll. (2019), d’après taille, âge, masse grasse, masse maigre et kilos déplacés (charge × répétitions, deux haltères comptés). Établie sur 52 adultes, sur machines, avec une erreur type de 28,5 kcal ; avec d’autres exercices l’écart peut être plus grand. Dans cette formule, 1 000 kg déplacés de plus ajoutent environ 2,5 kcal.</p><p>Sinon, la musculation compte 3,5 MET : la durée va du début à la fin de la séance, repos compris. Si elle est invraisemblable, l’app compte 3 minutes par série ; tu peux la corriger dans la séance.</p><p>Ce sont des moyennes de population : ta dépense réelle peut s’en écarter nettement. Sers-t’en pour comparer tes semaines, pas pour décider combien manger ; pour ça, regarde la tendance de ton poids.</p></div></details>`}
 function vHome(){
   if(pv==='cardio')return vCardio();
   const D=days(),nx=nextDay(),n=D.find(d=>d.id===pv)||nx;
@@ -331,7 +342,7 @@ function vSession(id){
   return[head,h];
 }
 const src=(s,e)=>S.days[s.dayId]?.ex.find(x=>e.src?x.id===e.src:slug(x.name)===slug(e.name));
-let kMsg='',cSel=null,kEd=null,kE={};
+let profOpen=false,kMsg='',cSel=null,kEd=null,kE={};
 let cg='Pectoraux',ck='',cx=null,cOnly=false,cMsg='';
 function vCat(){
   const L=CAT.filter(c=>c.g===cg&&(!ck||c.k===ck)&&(!cOnly||!off(c.n))),D=days(),gs=[...new Set(CAT.map(c=>c.g))],TD=D.map(d=>[d,todo(d)]),inP=k=>TD.filter(q=>q[1].some(({x})=>slug(x.name)===k)).map(q=>q[0]);
@@ -354,14 +365,14 @@ function vEvo(){
   if(r.length>2){const x=r.map(m=>day(m.date)/6048e5),y=r.map(m=>m.kg),mx=x.reduce((a,b)=>a+b)/x.length,my=y.reduce((a,b)=>a+b)/y.length,v=x.reduce((a,q)=>a+(q-mx)**2,0);
     if((x.slice(-1)[0]-x[0])>=1){const b=x.reduce((a,q,i)=>a+(q-mx)*(y[i]-my),0)/v;tr=`<p>Tendance sur 4 semaines : <b>${b>0?'+':''}${nf(b)} kg par semaine</b>.</p>`}}
   const l30=new Date();l30.setDate(l30.getDate()-30);
-  let h=`<h2>Poids et tour de taille</h2><div class="g3"><label>Poids (kg)<input id="mKg" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mKg)}"></label><label>Tour (cm)<input id="mCm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mCm)}"></label><button class="pri" data-act="mSave">Enregistrer</button></div><label>Date, si ce n’est pas aujourd’hui<input id="mDate" data-draft type="date" value="${esc(draft.mDate)}"></label><p id="msg" role="alert"></p>${tr}`;
+  let h=`<h2>Poids et tour de taille</h2><div class="g3"><label>Poids (kg)<input id="mKg" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mKg)}"></label><label>Tour de taille<input id="mCm" placeholder="cm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mCm)}"></label><button class="pri" data-act="mSave">Enregistrer</button></div><label>Date, si ce n’est pas aujourd’hui<input id="mDate" data-draft type="date" value="${esc(draft.mDate)}"></label><p id="msg" role="alert"></p>${tr}`;
   if(w.length)h+='<p class="soft small">Poids, kg</p><svg class="chart" data-c="kg"></svg>';
   if(M.some(m=>m.cm!=null))h+='<p class="soft small">Tour de taille, cm</p><svg class="chart" data-c="cm"></svg>';
   if(M.length)h+=`<details><summary>Toutes les mesures (${M.length})</summary><div>${M.slice().reverse().map(m=>`<div class="pick"><span>${fd(m.date)}<br><b>${[m.kg!=null&&nf(m.kg)+' kg',m.cm!=null&&nf(m.cm)+' cm'].filter(Boolean).join(', ')}</b></span><button class="del" data-act="mDel" data-id="${m.date}" data-arm>Supprimer</button></div>`).join('')}</div></details>`;
   h+=wkBars()+kcalBox()+'<h2>Force par exercice</h2>';
   if(exSel){const q=hist(names[exSel]);h+=`<label>Exercice<select id="exSel">${Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${esc(k)}" ${k===exSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">Maximum estimé sur une répétition, kg (formule d’Epley : une estimation, pas une mesure)</p><svg class="chart" data-c="ex"></svg>${q.slice(0,5).map(x=>`<div class="pick"><span>${fd(x.date)}</span><b>${setTxt(x)}</b></div>`).join('')}`}
   else h+='<p>Les courbes apparaîtront après ta première séance terminée.</p>';
-  const past=H.map(s=>[s.date,`<div class="pick"><span>${fd(s.date)}<br><b>${esc(s.name)}</b>${kcalLift(s)?`<br><span class="soft small">${kc(kcalLift(s))}${liftMin(s).est?', durée supposée':''}</span>`:''}</span><button data-act="edit" data-id="${s.id}">Voir ou corriger</button></div>`]).concat(car().map(c=>[c.date,cRow(c)])).sort((a,b)=>a[0]<b[0]?1:a[0]>b[0]?-1:0);
+  const past=H.map(s=>[s.date,`<div class="pick"><span>${fd(s.date)}<br><b>${esc(s.name)}</b>${kcalLift(s)?`<br><span class="soft small">${kc(kcalLift(s))}${liftMin(s).est&&!lytle(s)?', durée supposée':''}</span>`:''}</span><button data-act="edit" data-id="${s.id}">Voir ou corriger</button></div>`]).concat(car().map(c=>[c.date,cRow(c)])).sort((a,b)=>a[0]<b[0]?1:a[0]>b[0]?-1:0);
   h+=`<h2>Séances passées</h2>${past.length?past.slice(0,80).map(q=>q[1]).join(''):'<p>Aucune séance terminée.</p>'}`;
   if(dl&&H.length)h+='<div class="row"><button data-act="csv">Exporter les séances (CSV)</button></div>';
   h+=vBak();
@@ -446,6 +457,9 @@ document.addEventListener('click',ev=>{
     drop(){del('sessions',id);edit=null;setRest(0);render();scrollTo(0,0)},
     edit(){edit=b.dataset.id;open=0;render();scrollTo(0,0)},
     mSave(){const k=num($('#mKg').value),c=num($('#mCm').value);if(!k&&!c)return msg('Indique un poids ou un tour de taille.');const d=$('#mDate').value||iso(new Date()),o={...S.measures[d]};if(k)o.kg=k;if(c)o.cm=c;for(const k of['mKg','mCm','mDate'])delete draft[k];saveDraft();put('measures',d,o);render()},
+    pSave(){const h=num($('#pH').value),y=num($('#pY').value),bf=num($('#pB').value),Y=new Date().getFullYear(),bad=t=>{$('#pMsg').textContent=t};
+      if(h!=null&&(h<120||h>230))return bad('La taille se note en centimètres, par exemple 175.');if(y!=null&&(y<Y-100||y>Y-14))return bad('Vérifie l’année de naissance (quatre chiffres).');if(bf!=null&&(bf<3||bf>65))return bad('La masse grasse se note en pourcentage, entre 3 et 65.');
+      profOpen=true;put('prefs','profil',{h,y:y&&Math.round(y),sx:$('#pS').value||null,bf});render()},
     mDel(){del('measures',b.dataset.id);render()},
     carAdd(){const q=carRead();if(q.err){$(q.f).classList.add('bad');return msg(q.err)}
       const o=q.o;if(kEd){o.date=$('#kDate').value||S.cardio[kEd].date;const k=kEd;kEd=null;kMsg='Séance corrigée.';put('cardio',k,o);render();return scrollTo(0,0)}
