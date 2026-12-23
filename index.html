@@ -230,7 +230,7 @@ function render(){
   if(kEd&&!S.cardio[kEd])kEd=null;
   const id=t==='sea'?active():t==='evo'?edit:null;
   const[a,b]=kEd?vCarEdit():id?vSession(id):t==='sea'?vHome():t==='evo'?vEvo():t==='cat'?vCat():vProg();
-  $('#top').innerHTML=a;$('#main').innerHTML=b;status();charts();if(kEd)carLive();
+  $('#top').innerHTML=a;$('#main').innerHTML=b;status();charts();if($('#kV'))carLive();
 }
 /* Cardio : journal séparé, sans effet sur l'ordre A/B/C */
 /* u : unité de distance ; m : mesure affichée ; x : réglage propre à la machine */
@@ -278,12 +278,16 @@ function fatAt(d){const p=S.prefs.profil||{};if(p.bf)return p.bf;const w=mAt(d,'
 function lytle(s){const p=S.prefs.profil||{},kg=kgAt(s.date),bf=fatAt(s.date);if(!p.h||!p.y||!kg||bf==null||s.entries.flatMap(oks).length<12)return null;
   const g=kg*bf/100,v=.874*p.h-.596*(day(s.date).getFullYear()-p.y)-1.016*g+1.638*(kg-g)+2.461*volOf(s)/1000-110.742;return v>0?v:null}
 const kcalLift=s=>lytle(s)??kcalNet(LIFT,kgAt(s.date),liftMin(s).m);
+/* Séance à venir : charges et répétitions proposées, durée de la dernière fois, sinon 40 s par série plus le repos */
+function kcalPlan(d,X){if(!X.length)return null;const L=done().find(q=>q.dayId===d.id&&!liftMin(q).est&&liftMin(q).m);
+  return kcalLift({date:iso(new Date()),min:L?liftMin(L).m:X.reduce((a,x)=>a+x.sets*(x.rest+40),0)/60,entries:X.map(x=>{const e=entry(x);e.sets.forEach(q=>q.ok=true);return e})})}
+const noKg='<a href="#evolution">Note ton poids</a> pour estimer les calories.';
 const kc=v=>'≈ '+Math.round(v/10)*10+' kcal';
 /* Lit le formulaire : {o} ou {err,f} */
 function carRead(){const a=ACT[$('#kAct').value],mi=num($('#kMin').value)||0,se=num($('#kSec').value)||0,k=num($('#kKm').value),x=$('#kX')&&num($('#kX').value);
   if(!(mi+se/60)||mi>1000||se>=60)return{err:se>=60?'Les secondes vont de 0 à 59.':'Indique la durée.',f:se>=60?'#kSec':'#kMin'};
   const o={act:a.n,min:mi+se/60};if(k){if(a.u==='étages')o.q=k;else o.km=a.u==='m'?k/1000:k}if(x!=null)o.x=x;const vm=$('#kMax')&&num($('#kMax').value);if(vm){const P=perf(o);if(P&&vm<P.v-.05)return{err:'La vitesse max est plus basse que la vitesse moyenne ('+nf(P.v)+' km/h). Vérifie la durée et la distance.',f:'#kMax',P};o.vm=vm}return{o}}
-function carLive(){const q=carRead(),P=q.o?perf(q.o):q.P;$('#kV').textContent=P?'Moyenne : '+P.t:'';const k=q.o&&kcalCar({...q.o,date:$('#kDate').value});$('#kC').innerHTML=k?kc(k)+' en plus du repos':kgAt(iso(new Date()))?'':'Note ton poids dans <a href="#evolution">Évolution</a> pour estimer les calories.';$('#msg').textContent=''}
+function carLive(){const q=carRead(),P=q.o?perf(q.o):q.P;$('#kV').textContent=P?'Moyenne : '+P.t:'';const k=q.o&&kcalCar({...q.o,date:$('#kDate').value});$('#kC').innerHTML=k?kc(k)+' en plus du repos':kgAt(iso(new Date()))?'':'Note ton poids dans <a href="#evolution">Évolution</a> pour estimer les calories.';}
 const tabs=k=>`<div class="tabs" role="group" aria-label="Choisir une séance">${days().map(d=>[d.id,d.name]).concat([['cardio','Cardio']]).map(([i,n])=>`<button data-act="pv" data-id="${i}" aria-pressed="${i===k}">${esc(n)}</button>`).join('')}</div>`;
 /* Même formulaire pour noter (brouillon gardé) et pour corriger (kE, sans toucher au brouillon) */
 function carForm(){const D=kEd?kE:draft,A=ACT[D.kAct]||ACT[0],sel=(id,L,d)=>`<select id="${id}" data-draft>${L.map((l,i)=>`<option value="${i}" ${+(D[id]??d)===i?'selected':''}>${l}</option>`).join('')}</select>`;
@@ -315,10 +319,10 @@ function vHome(){
   const D=days(),nx=nextDay(),n=D.find(d=>d.id===pv)||nx;
   if(!n)return[`<h1>Carnet de muscu</h1>${bar([0,0,0,0])}`,net.state==='load'?'<p>Chargement du programme…</p>':net.state==='off'?'<p>Le programme n’a pas pu être chargé. Vérifie le réseau ; la page réessaie toute seule.</p>':'<h2>Aucune séance au programme</h2><p>Crée ta première séance dans l’onglet <a href="#programme">Programme</a>.</p>'];
   const all=real(n),R=all.filter(q=>q.x),miss=all.filter(q=>!q.x).map(q=>q.from.name);const wk=new Date();wk.setDate(wk.getDate()-(wk.getDay()+6)%7);const c=done().filter(s=>s.date>=iso(wk)).length;
-  const r=recap&&S.sessions[recap];let rc='';
+  const r=recap&&S.sessions[recap],kP=kcalPlan(n,R.map(q=>q.x));let rc='';
   if(r){const o=r.entries.flatMap(oks),pr=r.entries.filter(e=>{const h=hist(e.name),m=h.find(q=>q.id===recap);return m&&h.length>1&&h.every(q=>q.id===recap||q.kg<m.kg)}).map(e=>e.name);
-    rc=`<h2>Séance enregistrée</h2><div class="nums"><div><div class="big">${Math.max(1,Math.round(r.min||(r.end-r.start)/6e4))}</div><span>minutes</span></div><div><div class="big">${o.length}</div><span>séries</span></div><div><div class="big">${nf(o.reduce((a,s)=>a+s.kg*s.reps,0))}</div><span>kg × répétitions</span></div></div>${kcalLift(r)?`<p>${kc(kcalLift(r))} en plus du repos (estimation).</p>`:''}${pr.length?`<p>Charge la plus haute enregistrée : ${pr.map(esc).join(', ')}.</p>`:''}`}
-  return[tabs(n.id)+`<p>${n.id===nx.id?'Prochaine séance':'Aperçu. Prochaine séance prévue : '+esc(nx.name)}</p><h1>${esc(n.name)}</h1>${bar(R.map(()=>1))}<p>${R.length} exercices, ${R.reduce((a,q)=>a+q.x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
+    rc=`<h2>Séance enregistrée</h2><div class="nums"><div><div class="big">${Math.max(1,Math.round(r.min||(r.end-r.start)/6e4))}</div><span>minutes</span></div><div><div class="big">${o.length}</div><span>séries</span></div><div><div class="big">${nf(o.reduce((a,s)=>a+s.kg*s.reps,0))}</div><span>kg × répétitions</span></div></div><p id="kcR">${kcalLift(r)?`<span class="big" style="font-size:34px">${kc(kcalLift(r))}</span><br>dépensées en plus du repos (estimation)`:kgAt(r.date)?'':noKg}</p>${pr.length?`<p>Charge la plus haute enregistrée : ${pr.map(esc).join(', ')}.</p>`:''}`}
+  return[tabs(n.id)+`<p>${n.id===nx.id?'Prochaine séance':'Aperçu. Prochaine séance prévue : '+esc(nx.name)}</p><h1>${esc(n.name)}</h1>${bar(R.map(()=>1))}<p>${R.length} exercices, ${R.reduce((a,q)=>a+q.x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><p id="kcP">${kP?`${kc(kP)} en plus du repos, si tu fais toute la séance (estimation).`:kgAt(iso(new Date()))||!R.length?'':noKg}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
   rc+`<h2>Au menu</h2>${miss.length?`<p class="warn">Aucune alternative disponible pour ${miss.map(esc).join(', ')} : non inclus.</p>`:''}${R.map(({x,from})=>{const s=suggest(x);return`<div class="pick">${pic(x.name,'th')}<div><b>${esc(x.name)}</b><br><span class="soft">${x.sets} × ${x.min} à ${x.max}</span>${from?`<br><span class="soft small">À la place de ${esc(from.name)}</span>`:''}</div><b>${s.kg==null?'à trouver':nf(s.kg)+' kg'}</b></div>`}).join('')}`];
 }
 function vSession(id){
@@ -427,7 +431,7 @@ document.addEventListener('click',ev=>{
   const box=b.closest('[data-day]'),pd=box&&S.days[box.dataset.day],i=box&&+box.dataset.x;
   const A={
     restAdd(){setRest(Math.max(rest,Date.now())+3e4)},restEnd(){setRest(0)},
-    pv(){pv=b.dataset.id;recap=null;kMsg='';render();if(pv==='cardio')carLive()},
+    pv(){pv=b.dataset.id;recap=null;kMsg='';render()},
     start(){if(active())return render();pv=null;const d=S.days[b.dataset.id],Q=todo(d);if(!Q.length)return;const n=new Date(),k=iso(n)+'-'+uid();open=0;swap=false;recap=null;put('sessions',k,{status:'active',dayId:b.dataset.id,name:d.name,dayNote:d.note||'',date:iso(n),start:+n,end:null,entries:Q.map(({x,from})=>{const e=entry(x);if(from)e.why=instead(from.name)+e.why;return e})});render();scrollTo(0,0)},
     open(){open=+b.dataset.i===open?-1:+b.dataset.i;swap=false;render()},
     kg(){const x=e.sets[j],st=e.t.inc||1;setKg(e,j,Math.max(0,Math.round(((x.kg||0)+st*b.dataset.d)*100)/100),true);put('sessions',id,s)},
@@ -487,7 +491,7 @@ function setKg(e,j,v,all){const old=e.sets[j].kg;e.sets.forEach((x,n)=>{if(n===j
 const saveDraft=()=>{try{localStorage.setItem('muscu.draft',JSON.stringify(draft))}catch(e){}};
 document.addEventListener('input',ev=>{
   const t=ev.target,d=t.dataset;t.classList.remove('bad');
-  if('draft'in d){if(kEd)kE[t.id]=t.value;else{draft[t.id]=t.value;saveDraft()}if(t.id==='kAct'){kMsg='';t.blur();render()}if(/^k(Act|Min|Sec|Km|X|Max|Date)$/.test(t.id))carLive();return}
+  if('draft'in d){if(kEd)kE[t.id]=t.value;else{draft[t.id]=t.value;saveDraft()}if(t.id==='kAct'){kMsg='';t.blur();render()}if(/^k(Act|Min|Sec|Km|X|Max|Date)$/.test(t.id)){carLive();$('#msg').textContent=''}return}
   if(t.id==='cSel'){cSel=t.value;t.blur();render();return}
   if(t.id==='kGoal'){const v=num(t.value);if(v&&v<=2000)put('prefs','cardio',{...S.prefs.cardio,goal:Math.round(v)});return}
   if(t.id==='exSel'){exSel=t.value;t.blur();render();return}
