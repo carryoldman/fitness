@@ -9,9 +9,9 @@
 @font-face{font-family:'Barlow';font-weight:400 500;font-display:swap;src:url(b400.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(b600.woff2) format('woff2')}
 @font-face{font-family:'Barlow Condensed';font-weight:600 700;font-display:swap;src:url(c700.woff2) format('woff2')}
-:root{color-scheme:light;--yel:#ffd12e;--bg:#fff;--ink:#11162b;--soft:#51597a;--line:#d5d9e6;--field:#f1f3f8;--blue:#173fae;--link:#173fae;--red:#c8202c;--ok:#14713f}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50}
+:root{color-scheme:light;--yel:#ffd12e;--bg:#fff;--ink:#11162b;--soft:#51597a;--line:#d5d9e6;--field:#f1f3f8;--blue:#173fae;--link:#173fae;--red:#c8202c;--ok:#14713f;--s1:#f47230;--s2:#00b894}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50;--s1:#e76624;--s2:#00a888}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50;--s1:#e76624;--s2:#00a888}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding:72px 0 160px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -50,6 +50,7 @@ label{display:block;font-size:14px;color:var(--soft);font-weight:500}label>input
 .set .tick[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
 h4{font-size:16px;font-weight:600;margin:16px 0 0}h4+p{margin:2px 0 8px}.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}.nums .big{font-size:36px}.nums span{display:block;font-size:14px;color:var(--soft)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px;font-size:14px}.leg span{display:inline-flex;align-items:center;gap:6px}
 .chart{width:100%;height:200px;display:block;margin-top:8px}.chart text{font-size:13px;fill:var(--soft)}
 details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:13px 0;font-weight:600}
 details>div{padding-bottom:16px}
@@ -392,8 +393,7 @@ function vEvo(){
   h+=profBox();
   if(w.length)h+='<p class="soft small">Poids, kg</p><svg class="chart" data-c="kg"></svg>';
   if(M.some(m=>m.cm!=null))h+='<p class="soft small">Tour de taille, cm</p><svg class="chart" data-c="cm"></svg>';
-  if(M.some(m=>m.mg!=null))h+='<p class="soft small">Masse grasse, %</p><svg class="chart" data-c="mg"></svg>';
-  if(M.some(m=>m.mp!=null))h+='<p class="soft small">Masse musculaire, %</p><svg class="chart" data-c="mp"></svg>';
+  if(M.some(m=>m.mg!=null||m.mp!=null))h+='<p class="soft small">Composition, % du poids</p>'+compLeg()+'<svg class="chart" data-c="comp"></svg>';
   if(M.length)h+=`<details><summary>Toutes les mesures (${M.length})</summary><div>${M.slice().reverse().map(m=>`<div class="pick"><span>${fd(m.date)}<br><b>${[m.kg!=null&&nf(m.kg)+' kg',m.cm!=null&&nf(m.cm)+' cm de tour',m.mg!=null&&nf(m.mg)+' % de graisse',m.mp!=null&&nf(m.mp)+' % de muscle'+(m.kg?' (≈ '+nf(m.mp*m.kg/100)+' kg)':''),/* ancien champ en kg */m.mm!=null&&nf(m.mm)+' kg de muscle'].filter(Boolean).join(', ')}</b></span><button class="del" data-act="mDel" data-id="${m.date}" data-arm>Supprimer</button></div>`).join('')}</div></details>`;
   h+=puEvo()+wkBars()+kcalBox()+'<h2>Force par exercice</h2>';
   if(exSel){const q=hist(names[exSel]);h+=`<label>Exercice<select id="exSel">${Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${esc(k)}" ${k===exSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">Maximum estimé sur une répétition, kg (formule d’Epley : une estimation, pas une mesure)</p><svg class="chart" data-c="ex"></svg>${q.slice(0,5).map(x=>`<div class="pick"><span>${fd(x.date)}</span><b>${setTxt(x)}</b></div>`).join('')}`}
@@ -405,20 +405,26 @@ function vEvo(){
   const lw=w.slice(-1)[0];
   return[`<h1>Évolution</h1><div class="nums" style="--soft:#dfe7ff"><div><div class="big">${H.filter(s=>s.date>=iso(l30)).length}</div><span>séances en 30 jours</span></div><div><div class="big">${lw?nf(lw.kg):'–'}</div><span>kg, dernier poids</span></div><div><div class="big">${lw&&w.length>1?(lw.kg-w[0].kg>0?'+':'')+nf(lw.kg-w[0].kg):'–'}</div><span>kg depuis le début</span></div></div>`,h];
 }
+/* Séries d'un graphique : [{p:[[date,valeur]],c:couleur,f:forme}] ; un seul axe, une seule unité */
+const COMP=[['mg','Masse grasse','var(--s1)','o'],['mp','Masse musculaire','var(--s2)','s']];
+const mSer=k=>Object.entries(S.measures).filter(([,m])=>m[k]!=null).map(([d,m])=>[d,m[k]]);
+function compLeg(){const M=Object.entries(S.measures).sort((a,b)=>a[0]<b[0]?-1:1);return`<div class="leg">${COMP.filter(([k])=>M.some(([,m])=>m[k]!=null)).map(([k,n,c,f])=>{const l=M.filter(([,m])=>m[k]!=null).pop()[1][k];return`<span><svg width="14" height="14" aria-hidden="true">${f==='s'?`<rect x="2" y="2" width="10" height="10" rx="2" fill="${c}"/>`:`<circle cx="7" cy="7" r="5.5" fill="${c}"/>`}</svg>${n} <b>${nf(l)} %</b></span>`}).join('')}</div>`}
 function charts(){document.querySelectorAll('.chart').forEach(v=>{
-  const k=v.dataset.c;let p;
+  const k=v.dataset.c;let p,L;
   if(k==='ex'){const m={};hist(exSel).forEach(h=>{m[h.date]=Math.max(m[h.date]||0,...h.sets.map(e1))});p=Object.entries(m)}
   else if(k==='car'){const m={};car().filter(c=>c.act===cSel&&perf(c)).forEach(c=>m[c.date]=Math.max(m[c.date]||0,perf(c).v));p=Object.entries(m)}
   else if(k==='cmax'){const m={};car().filter(c=>c.act===cSel&&c.vm).forEach(c=>m[c.date]=Math.max(m[c.date]||0,c.vm));p=Object.entries(m)}
   else if(k==='pu')p=puDays().map(d=>[d,puSum(d)]);
-  else p=Object.entries(S.measures).filter(([,m])=>m[k]!=null).map(([d,m])=>[d,m[k]]);
-  p.sort((a,b)=>a[0]<b[0]?-1:1);const W=v.clientWidth,H=200;if(!p.length||!W)return;
-  v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.setAttribute('role','img');v.setAttribute('aria-label',`De ${nf(p[0][1])} le ${fd(p[0][0])} à ${nf(p.slice(-1)[0][1])} le ${fd(p.slice(-1)[0][0])}`);
-  const ys=p.map(q=>q[1]);let lo=Math.min(...ys),hi=Math.max(...ys);const m=Math.max(1,(hi-lo)*.15);lo=Math.max(0,lo-m);hi+=m;
-  const t0=+day(p[0][0]),t1=+day(p.slice(-1)[0][0]),X=d=>t1===t0?W/2:46+(day(d)-t0)/(t1-t0)*(W-64),Y=y=>H-28-(y-lo)/(hi-lo)*(H-56);
+  else if(k==='comp')L=COMP.map(([q,n,c,f])=>({p:mSer(q),c,f,n})).filter(x=>x.p.length);
+  else p=mSer(k);
+  L=L||[{p,c:'var(--link)',f:'o'}];L.forEach(x=>x.p.sort((a,b)=>a[0]<b[0]?-1:1));const A=L.flatMap(x=>x.p),W=v.clientWidth,H=200;if(!A.length||!W)return;
+  const ds=A.map(q=>q[0]).sort(),d0=ds[0],d1=ds[ds.length-1];
+  v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.setAttribute('role','img');v.setAttribute('aria-label',L.map(x=>`${x.n?x.n+' : ':''}de ${nf(x.p[0][1])} le ${fd(x.p[0][0])} à ${nf(x.p.slice(-1)[0][1])} le ${fd(x.p.slice(-1)[0][0])}`).join(' ; '));
+  const ys=A.map(q=>q[1]);let lo=Math.min(...ys),hi=Math.max(...ys);const m=Math.max(1,(hi-lo)*.15);lo=Math.max(0,lo-m);hi+=m;
+  const t0=+day(d0),t1=+day(d1),X=d=>t1===t0?W/2:46+(day(d)-t0)/(t1-t0)*(W-64),Y=y=>H-28-(y-lo)/(hi-lo)*(H-56);
   let g=[lo,(lo+hi)/2,hi].map(y=>`<line x1="42" x2="${W}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="0" y="${Y(y)+4}">${nf(y)}</text>`).join('');
-  g+=`<polyline points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}" fill="none" stroke="var(--link)" stroke-width="3" stroke-linejoin="round"/>`+p.map(q=>`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${p.length>40?2:4}" fill="var(--link)"/>`).join('');
-  g+=t1===t0?`<text x="${W/2}" y="${H-4}" text-anchor="middle">${fd(p[0][0])}</text>`:`<text x="42" y="${H-4}">${fd(p[0][0])}</text><text x="${W}" y="${H-4}" text-anchor="end">${fd(p.slice(-1)[0][0])}</text>`;
+  L.forEach(({p,c,f})=>{const r=p.length>40?2:4;g+=`<polyline points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`+p.map(q=>f==='s'?`<rect x="${X(q[0])-r}" y="${Y(q[1])-r}" width="${2*r}" height="${2*r}" rx="1.5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`:`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${r}" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`).join('')});
+  g+=t1===t0?`<text x="${W/2}" y="${H-4}" text-anchor="middle">${fd(d0)}</text>`:`<text x="42" y="${H-4}">${fd(d0)}</text><text x="${W}" y="${H-4}" text-anchor="end">${fd(d1)}</text>`;
   v.innerHTML=g})}
 const ro=new ResizeObserver(()=>charts());ro.observe($('#main'));
 const exSum=x=>`${x.name||'Sans nom'}, ${x.sets} × ${x.min} à ${x.max}`;
