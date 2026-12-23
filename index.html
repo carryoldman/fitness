@@ -71,6 +71,7 @@ nav a[aria-current]{color:var(--ink);border-color:var(--yel)}
 .cat .no .pic{opacity:.4}.cat .in{padding:0 10px 12px}.warn{color:var(--red)}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:16px}.chk input{width:22px;min-height:22px;height:22px;margin:0;flex:none;accent-color:var(--blue)}
 @media(min-width:600px){.cat{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.tabs button{flex:1 1 90px;background:none;color:#fff;border-color:#9db4f5;padding:8px}.tabs button[aria-pressed=true]{background:#fff;color:#11162b;border-color:#fff}
 </style></head><body>
 <header><div class="wrap"><p id="sync" role="status">Chargement…</p><div id="top"></div></div></header>
 <main class="wrap" id="main"></main>
@@ -218,7 +219,7 @@ addEventListener('online',pics);
 const pic=(n,c)=>{const u=IMG[slug(n)];return u?`<img class="${c}" src="${esc(u)}" alt="${c==='th'?'':'Schéma : '+esc(n)}">`:''};
 
 /* Vues */
-let open=0,edit=null,recap=null,exSel=null,openEx=null,swap=false,swapKeep=false;
+let open=0,edit=null,recap=null,exSel=null,openEx=null,pv=null,swap=false,swapKeep=false;
 let draft={};try{draft=JSON.parse(localStorage.getItem('muscu.draft')||'{}')}catch(e){}
 const tab=()=>({'#evolution':'evo','#exercices':'cat','#programme':'prog'})[location.hash]||'sea';
 function render(){
@@ -229,15 +230,14 @@ function render(){
   $('#top').innerHTML=a;$('#main').innerHTML=b;status();charts();
 }
 function vHome(){
-  const D=days(),n=nextDay();
+  const D=days(),nx=nextDay(),n=D.find(d=>d.id===pv)||nx;
   if(!n)return[`<h1>Carnet de muscu</h1>${bar([0,0,0,0])}`,net.state==='load'?'<p>Chargement du programme…</p>':net.state==='off'?'<p>Le programme n’a pas pu être chargé. Vérifie le réseau ; la page réessaie toute seule.</p>':'<h2>Aucune séance au programme</h2><p>Crée ta première séance dans l’onglet <a href="#programme">Programme</a>.</p>'];
   const all=real(n),R=all.filter(q=>q.x),miss=all.filter(q=>!q.x).map(q=>q.from.name);const wk=new Date();wk.setDate(wk.getDate()-(wk.getDay()+6)%7);const c=done().filter(s=>s.date>=iso(wk)).length;
   const r=recap&&S.sessions[recap];let rc='';
   if(r){const o=r.entries.flatMap(oks),pr=r.entries.filter(e=>{const h=hist(e.name),m=h.find(q=>q.id===recap);return m&&h.length>1&&h.every(q=>q.id===recap||q.kg<m.kg)}).map(e=>e.name);
     rc=`<h2>Séance enregistrée</h2><div class="nums"><div><div class="big">${Math.max(1,Math.round((r.end-r.start)/6e4))}</div><span>minutes</span></div><div><div class="big">${o.length}</div><span>séries</span></div><div><div class="big">${nf(o.reduce((a,s)=>a+s.kg*s.reps,0))}</div><span>kg × répétitions</span></div></div>${pr.length?`<p>Charge la plus haute enregistrée : ${pr.map(esc).join(', ')}.</p>`:''}`}
-  return[`<p>Prochaine séance</p><h1>${esc(n.name)}</h1>${bar(R.map(()=>1))}<p>${R.length} exercices, ${R.reduce((a,q)=>a+q.x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
-  rc+`<h2>Au menu</h2>${miss.length?`<p class="warn">Aucune alternative disponible pour ${miss.map(esc).join(', ')} : non inclus.</p>`:''}${R.map(({x,from})=>{const s=suggest(x);return`<div class="pick">${pic(x.name,'th')}<div><b>${esc(x.name)}</b><br><span class="soft">${x.sets} × ${x.min} à ${x.max}</span>${from?`<br><span class="soft small">À la place de ${esc(from.name)}</span>`:''}</div><b>${s.kg==null?'à trouver':nf(s.kg)+' kg'}</b></div>`}).join('')}`+
-  (D.length>1?`<h2>Faire une autre séance</h2>${D.filter(d=>d.id!==n.id).map(d=>`<div class="pick"><b>${esc(d.name)}</b><button data-act="start" data-id="${d.id}">Commencer</button></div>`).join('')}`:'')];
+  return[(D.length>1?`<div class="tabs" role="group" aria-label="Choisir une séance">${D.map(d=>`<button data-act="pv" data-id="${d.id}" aria-pressed="${d.id===n.id}">${esc(d.name)}</button>`).join('')}</div>`:'')+`<p>${n.id===nx.id?'Prochaine séance':'Aperçu. Prochaine séance prévue : '+esc(nx.name)}</p><h1>${esc(n.name)}</h1>${bar(R.map(()=>1))}<p>${R.length} exercices, ${R.reduce((a,q)=>a+q.x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
+  rc+`<h2>Au menu</h2>${miss.length?`<p class="warn">Aucune alternative disponible pour ${miss.map(esc).join(', ')} : non inclus.</p>`:''}${R.map(({x,from})=>{const s=suggest(x);return`<div class="pick">${pic(x.name,'th')}<div><b>${esc(x.name)}</b><br><span class="soft">${x.sets} × ${x.min} à ${x.max}</span>${from?`<br><span class="soft small">À la place de ${esc(from.name)}</span>`:''}</div><b>${s.kg==null?'à trouver':nf(s.kg)+' kg'}</b></div>`}).join('')}`];
 }
 function vSession(id){
   const s=S.sessions[id],past=s.status==='done',f=e=>e.sets.length&&e.sets.every(x=>x.ok);
@@ -341,7 +341,8 @@ document.addEventListener('click',ev=>{
   const box=b.closest('[data-day]'),pd=box&&S.days[box.dataset.day],i=box&&+box.dataset.x;
   const A={
     restAdd(){setRest(Math.max(rest,Date.now())+3e4)},restEnd(){setRest(0)},
-    start(){if(active())return render();const d=S.days[b.dataset.id],Q=todo(d);if(!Q.length)return;const n=new Date(),k=iso(n)+'-'+uid();open=0;swap=false;recap=null;put('sessions',k,{status:'active',dayId:b.dataset.id,name:d.name,dayNote:d.note||'',date:iso(n),start:+n,end:null,entries:Q.map(({x,from})=>{const e=entry(x);if(from)e.why=instead(from.name)+e.why;return e})});render();scrollTo(0,0)},
+    pv(){pv=b.dataset.id;recap=null;render()},
+    start(){if(active())return render();pv=null;const d=S.days[b.dataset.id],Q=todo(d);if(!Q.length)return;const n=new Date(),k=iso(n)+'-'+uid();open=0;swap=false;recap=null;put('sessions',k,{status:'active',dayId:b.dataset.id,name:d.name,dayNote:d.note||'',date:iso(n),start:+n,end:null,entries:Q.map(({x,from})=>{const e=entry(x);if(from)e.why=instead(from.name)+e.why;return e})});render();scrollTo(0,0)},
     open(){open=+b.dataset.i===open?-1:+b.dataset.i;swap=false;render()},
     kg(){const x=e.sets[j],st=e.t.inc||1;setKg(e,j,Math.max(0,Math.round(((x.kg||0)+st*b.dataset.d)*100)/100),true);put('sessions',id,s)},
     tick(){const x=e.sets[j];if(!x.ok){for(const[f,p]of[['kg','kg'],['reps','re']])if(x[f]==null||f==='reps'&&!x[f]){const q=$(`#${p}-${open}-${j}`);q.classList.add('bad');q.focus();return}}
