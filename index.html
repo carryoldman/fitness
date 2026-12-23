@@ -120,7 +120,7 @@ function valid(o){
   const tg=t=>isO(t)&&['sets','min','max','inc','rest'].every(k=>fin(t[k]));
   return Object.values(o.S.days).every(d=>str(d.name)&&fin(d.order)&&Array.isArray(d.ex)&&d.ex.every(x=>tg(x)&&str(x.name)&&ID.test(x.id)))
     &&Object.values(o.S.sessions).every(q=>str(q.name)&&DAY.test(q.date)&&fin(q.start)&&/^(active|done)$/.test(q.status)&&Array.isArray(q.entries)&&q.entries.every(e=>isO(e)&&str(e.name)&&str(e.alt)&&tg(e.t)&&Array.isArray(e.sets)&&e.sets.every(z=>isO(z)&&opt(z.kg)&&opt(z.reps)&&(!z.ok||fin(z.kg)&&fin(z.reps)))))
-    &&Object.entries(o.S.measures).every(([k,m])=>DAY.test(k)&&opt(m.kg)&&opt(m.cm))&&Object.values(o.S.cardio).every(c=>DAY.test(c.date)&&str(c.act)&&fin(c.min)&&opt(c.km)&&fin(c.lvl))&&(!o.S.prefs.gym||isO(o.S.prefs.gym.off));
+    &&Object.entries(o.S.measures).every(([k,m])=>DAY.test(k)&&opt(m.kg)&&opt(m.cm))&&Object.values(o.S.cardio).every(c=>DAY.test(c.date)&&str(c.act)&&fin(c.min)&&opt(c.km)&&opt(c.q)&&opt(c.x)&&opt(c.vm))&&(!o.S.prefs.gym||isO(o.S.prefs.gym.off));
 }
 let inc=null;
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.id!=='bakIn'||!t.files[0])return;let o=null;try{o=JSON.parse(await t.files[0].text())}catch(e){}
@@ -232,22 +232,38 @@ function render(){
   $('#top').innerHTML=a;$('#main').innerHTML=b;status();charts();
 }
 /* Cardio : journal séparé, sans effet sur l'ordre A/B/C */
-const ACT=['Marche inclinée','Course','Vélo','Vélo elliptique','Rameur','Escalier','Natation','Autre'],INT=['Facile','Modéré','Intense'];
+/* u : unité de distance ; m : mesure affichée ; x : réglage propre à la machine */
+const ACT=[{n:'Marche rapide',u:'km',m:'pace'},{n:'Marche inclinée',u:'km',m:'pace',x:'Pente (%)'},{n:'Course',u:'km',m:'pace'},{n:'Vélo',u:'km',m:'v',x:'Résistance'},{n:'Vélo elliptique',u:'km',m:'v',x:'Résistance'},{n:'Rameur',u:'m',m:'500'},{n:'Escalier',u:'étages',m:'min'},{n:'Natation',u:'m',m:'100'},{n:'Autre',u:'km',m:'v'}];
+const actOf=n=>ACT.find(a=>a.n===n)||ACT[ACT.length-1];
+const mmss=m=>{const t=Math.round(m*60);return Math.floor(t/60)+':'+pad(t%60)};
+/* Mesure de la séance : v = valeur tracée (plus haut = plus rapide), t = texte */
+function perf(c){const a=actOf(c.act),d=a.u==='m'?c.km*1000:a.u==='km'?c.km:c.q;if(!d||!c.min)return null;
+  if(a.m==='min')return{v:d/c.min,t:nf(d/c.min)+' étages/min'};
+  const v=c.km/c.min*60,k=nf(v)+' km/h';
+  return a.m==='pace'?{v,t:k+' ('+mmss(c.min/c.km)+' min/km)'}:a.m==='v'?{v,t:k}:{v,t:mmss(c.min/(c.km*1000/a.m))+' /'+a.m+' m'}}
+const dist=c=>{const a=actOf(c.act);return a.u==='étages'?c.q?nf(c.q)+' étages':'':c.km?a.u==='m'?Math.round(c.km*1000)+' m':Number(c.km).toLocaleString('fr-FR',{maximumFractionDigits:2})+' km':''};
+const cTxt=c=>[dist(c),Number.isInteger(c.min)?c.min+' min':mmss(c.min)+' min'].filter(Boolean).join(' en ');
 const wkOf=d=>{const x=day(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return iso(x)};
 const car=()=>Object.entries(S.cardio).map(([id,c])=>({id,...c})).sort((a,b)=>a.date===b.date?(b.u||0)-(a.u||0):a.date<b.date?1:-1);
 const goal=()=>S.prefs.cardio?.goal||60;
-const cRow=c=>`<div class="pick"><span>${fd(c.date)}<br><b>${esc(c.act)}, ${nf(c.min)} min</b><br><span class="soft small">${esc(INT[c.lvl]||'')}${c.km?', '+nf(c.km)+' km':''}</span></span><button class="del" data-act="carDel" data-id="${c.id}" data-arm>Supprimer</button></div>`;
+const cRow=c=>{const P=perf(c),x=actOf(c.act).x;return`<div class="pick"><span>${fd(c.date)}<br><b>${esc(c.act)}, ${cTxt(c)}</b><br><span class="soft small">${[P&&P.t,c.vm&&'max '+nf(c.vm)+' km/h',c.x!=null&&x?x+' : '+nf(c.x):''].filter(Boolean).join(', ')}</span></span><button class="del" data-act="carDel" data-id="${c.id}" data-arm>Supprimer</button></div>`};
+/* Lit le formulaire : {o} ou {err,f} */
+function carRead(){const a=ACT[$('#kAct').value],mi=num($('#kMin').value)||0,se=num($('#kSec').value)||0,k=num($('#kKm').value),x=$('#kX')&&num($('#kX').value);
+  if(!(mi+se/60)||mi>1000||se>=60)return{err:se>=60?'Les secondes vont de 0 à 59.':'Indique la durée.',f:se>=60?'#kSec':'#kMin'};
+  const o={act:a.n,min:mi+se/60};if(k){if(a.u==='étages')o.q=k;else o.km=a.u==='m'?k/1000:k}if(x!=null)o.x=x;const vm=$('#kMax')&&num($('#kMax').value);if(vm){const P=perf(o);if(P&&vm<P.v-.05)return{err:'La vitesse max est plus basse que la vitesse moyenne ('+nf(P.v)+' km/h). Vérifie la durée et la distance.',f:'#kMax',P};o.vm=vm}return{o}}
+function carLive(){const q=carRead(),P=q.o?perf(q.o):q.P;$('#kV').textContent=P?'Moyenne : '+P.t:'';$('#msg').textContent=''}
 const tabs=k=>`<div class="tabs" role="group" aria-label="Choisir une séance">${days().map(d=>[d.id,d.name]).concat([['cardio','Cardio']]).map(([i,n])=>`<button data-act="pv" data-id="${i}" aria-pressed="${i===k}">${esc(n)}</button>`).join('')}</div>`;
 function vCardio(){
-  const C=car(),w=C.filter(c=>wkOf(c.date)===wkOf(iso(new Date()))),m=w.reduce((a,c)=>a+c.min,0),g=goal(),sel=(id,L,d)=>`<select id="${id}" data-draft>${L.map((l,i)=>`<option value="${i}" ${+(draft[id]??d)===i?'selected':''}>${l}</option>`).join('')}</select>`;
-  return[tabs('cardio')+`<h1>Cardio</h1><div class="nums" style="--soft:#dfe7ff"><div><div class="big">${nf(m)}</div><span>min cette semaine</span></div><div><div class="big">${w.length}</div><span>séance${w.length>1?'s':''}</span></div><div><div class="big">${nf(g)}</div><span>min visées</span></div></div><div class="prog" role="img" aria-label="${Math.round(m/g*100)} % de l’objectif"><i style="width:${Math.min(100,m/g*100)}%"></i></div>`,
-  `<h2>Noter une séance</h2><div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label>Activité${sel('kAct',ACT,0)}</label><label>Intensité${sel('kLvl',INT,1)}</label><label>Durée (min)<input id="kMin" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kMin)}"></label><label>Distance (km), facultatif<input id="kKm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kKm)}"></label></div><label>Date, si ce n’est pas aujourd’hui<input id="kDate" data-draft type="date" value="${esc(draft.kDate)}"></label><p id="msg" role="alert"></p><div class="row"><button class="pri" data-act="carAdd">Enregistrer</button></div><p class="soft small">Modéré : tu peux parler, mais pas chanter. Intense : seulement quelques mots à la fois.</p>
+  const A=ACT[draft.kAct]||ACT[0],C=car(),w=C.filter(c=>wkOf(c.date)===wkOf(iso(new Date()))),m=w.reduce((a,c)=>a+c.min,0),g=goal(),sel=(id,L,d)=>`<select id="${id}" data-draft>${L.map((l,i)=>`<option value="${i}" ${+(draft[id]??d)===i?'selected':''}>${l}</option>`).join('')}</select>`;
+  return[tabs('cardio')+`<h1>Cardio</h1><div class="nums" style="--soft:#dfe7ff"><div><div class="big">${nf(Math.round(m))}</div><span>min cette semaine</span></div><div><div class="big">${w.length}</div><span>séance${w.length>1?'s':''}</span></div><div><div class="big">${nf(g)}</div><span>min visées</span></div></div><div class="prog" role="img" aria-label="${Math.round(m/g*100)} % de l’objectif"><i style="width:${Math.min(100,m/g*100)}%"></i></div>`,
+  `<h2>Noter une séance</h2><label>Activité${sel('kAct',ACT.map(a=>a.n),0)}</label><div class="g3"><label>Durée (min)<input id="kMin" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kMin)}"></label><label>Secondes<input id="kSec" data-draft inputmode="numeric" autocomplete="off" value="${esc(draft.kSec)}"></label><label>${A.u==='étages'?'Étages':'Distance ('+A.u+')'}<input id="kKm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kKm)}"></label></div><div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr))">${A.u==='km'?`<label>Vitesse max (km/h)<input id="kMax" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kMax)}"></label>`:''}${A.x?`<label>${A.x}<input id="kX" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kX)}"></label>`:''}</div>${A.u==='km'?'<p class="soft small">Vitesse max'+(A.x?' et '+A.x.toLowerCase():'')+' : facultatif. La vitesse moyenne se calcule seule.</p>':''}<p class="big" id="kV" style="font-size:26px;min-height:28px" aria-live="polite"></p><label>Date, si ce n’est pas aujourd’hui<input id="kDate" data-draft type="date" value="${esc(draft.kDate)}"></label><p id="msg" role="alert">${esc(kMsg)}</p><div class="row"><button class="pri" data-act="carAdd">Enregistrer</button></div>
   <label>Objectif par semaine (min)<input id="kGoal" inputmode="numeric" value="${nf(g)}"></label>
   <h2>Séances de cardio</h2>${C.length?C.slice(0,40).map(cRow).join(''):'<p>Aucune séance notée.</p>'}`];
 }
 function wkBars(){const C=car();if(!C.length)return'';const t={},d=day(wkOf(iso(new Date()))),W=[];C.forEach(c=>t[wkOf(c.date)]=(t[wkOf(c.date)]||0)+c.min);
   for(let i=0;i<8;i++){W.unshift(iso(d));d.setDate(d.getDate()-7)}const mx=Math.max(goal(),...W.map(w=>t[w]||0));
-  return`<h2>Cardio</h2><p class="soft small">Minutes par semaine, semaine du</p>${W.map(w=>`<div class="wk"><span>${day(w).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><div><i style="width:${(t[w]||0)/mx*100}%"></i></div><b>${nf(t[w]||0)}</b></div>`).join('')}`}
+  return`<h2>Cardio</h2><p class="soft small">Minutes par semaine, semaine du</p>${W.map(w=>`<div class="wk"><span>${day(w).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><div><i style="width:${(t[w]||0)/mx*100}%"></i></div><b>${nf(Math.round(t[w]||0))}</b></div>`).join('')}`+(()=>{const N=[...new Set(C.filter(perf).map(c=>c.act))];if(!N.length)return'';if(!N.includes(cSel))cSel=N[0];const L=C.filter(c=>c.act===cSel&&perf(c));
+    return`<label style="margin-top:18px">Activité<select id="cSel">${N.map(n=>`<option ${n===cSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">${actOf(cSel).m==='min'?'Étages par minute':'Vitesse moyenne, km/h'}</p><svg class="chart" data-c="car"></svg>${L.some(c=>c.vm)?'<p class="soft small">Vitesse max, km/h</p><svg class="chart" data-c="cmax"></svg>':''}${L.slice(0,5).map(c=>`<div class="pick"><span>${fd(c.date)}<br><span class="soft small">${cTxt(c)}${c.vm?', max '+nf(c.vm)+' km/h':''}</span></span><b>${perf(c).t}</b></div>`).join('')}`})()}
 function vHome(){
   if(pv==='cardio')return vCardio();
   const D=days(),nx=nextDay(),n=D.find(d=>d.id===pv)||nx;
@@ -280,6 +296,7 @@ function vSession(id){
   return[head,h];
 }
 const src=(s,e)=>S.days[s.dayId]?.ex.find(x=>e.src?x.id===e.src:slug(x.name)===slug(e.name));
+let kMsg='',cSel=null;
 let cg='Pectoraux',ck='',cx=null,cOnly=false,cMsg='';
 function vCat(){
   const L=CAT.filter(c=>c.g===cg&&(!ck||c.k===ck)&&(!cOnly||!off(c.n))),D=days(),gs=[...new Set(CAT.map(c=>c.g))],TD=D.map(d=>[d,todo(d)]),inP=k=>TD.filter(q=>q[1].some(({x})=>slug(x.name)===k)).map(q=>q[0]);
@@ -318,6 +335,8 @@ function vEvo(){
 function charts(){document.querySelectorAll('.chart').forEach(v=>{
   const k=v.dataset.c;let p;
   if(k==='ex'){const m={};hist(exSel).forEach(h=>{m[h.date]=Math.max(m[h.date]||0,...h.sets.map(e1))});p=Object.entries(m)}
+  else if(k==='car'){const m={};car().filter(c=>c.act===cSel&&perf(c)).forEach(c=>m[c.date]=Math.max(m[c.date]||0,perf(c).v));p=Object.entries(m)}
+  else if(k==='cmax'){const m={};car().filter(c=>c.act===cSel&&c.vm).forEach(c=>m[c.date]=Math.max(m[c.date]||0,c.vm));p=Object.entries(m)}
   else p=Object.entries(S.measures).filter(([,m])=>m[k]!=null).map(([d,m])=>[d,m[k]]);
   p.sort((a,b)=>a[0]<b[0]?-1:1);const W=v.clientWidth,H=200;if(!p.length||!W)return;
   v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.setAttribute('role','img');v.setAttribute('aria-label',`De ${nf(p[0][1])} le ${fd(p[0][0])} à ${nf(p.slice(-1)[0][1])} le ${fd(p.slice(-1)[0][0])}`);
@@ -361,7 +380,7 @@ document.addEventListener('click',ev=>{
   const box=b.closest('[data-day]'),pd=box&&S.days[box.dataset.day],i=box&&+box.dataset.x;
   const A={
     restAdd(){setRest(Math.max(rest,Date.now())+3e4)},restEnd(){setRest(0)},
-    pv(){pv=b.dataset.id;recap=null;render()},
+    pv(){pv=b.dataset.id;recap=null;kMsg='';render();if(pv==='cardio')carLive()},
     start(){if(active())return render();pv=null;const d=S.days[b.dataset.id],Q=todo(d);if(!Q.length)return;const n=new Date(),k=iso(n)+'-'+uid();open=0;swap=false;recap=null;put('sessions',k,{status:'active',dayId:b.dataset.id,name:d.name,dayNote:d.note||'',date:iso(n),start:+n,end:null,entries:Q.map(({x,from})=>{const e=entry(x);if(from)e.why=instead(from.name)+e.why;return e})});render();scrollTo(0,0)},
     open(){open=+b.dataset.i===open?-1:+b.dataset.i;swap=false;render()},
     kg(){const x=e.sets[j],st=e.t.inc||1;setKg(e,j,Math.max(0,Math.round(((x.kg||0)+st*b.dataset.d)*100)/100),true);put('sessions',id,s)},
@@ -392,8 +411,10 @@ document.addEventListener('click',ev=>{
     edit(){edit=b.dataset.id;open=0;render();scrollTo(0,0)},
     mSave(){const k=num($('#mKg').value),c=num($('#mCm').value);if(!k&&!c)return msg('Indique un poids ou un tour de taille.');const d=$('#mDate').value||iso(new Date()),o={...S.measures[d]};if(k)o.kg=k;if(c)o.cm=c;for(const k of['mKg','mCm','mDate'])delete draft[k];saveDraft();put('measures',d,o);render()},
     mDel(){del('measures',b.dataset.id);render()},
-    carAdd(){const m=num($('#kMin').value),k=num($('#kKm').value);if(!m||m>1000){$('#kMin').classList.add('bad');return msg('Indique la durée en minutes.')}
-      const o={date:$('#kDate').value||iso(new Date()),act:ACT[$('#kAct').value],lvl:+$('#kLvl').value,min:m};if(k)o.km=k;for(const q of['kMin','kKm','kDate'])delete draft[q];saveDraft();put('cardio',o.date+'-'+uid(),o);render()},
+    carAdd(){const q=carRead();if(q.err){$(q.f).classList.add('bad');return msg(q.err)}
+      const o=q.o,P=perf(o),l=car().find(c=>c.act===o.act&&perf(c));o.date=$('#kDate').value||iso(new Date());
+      kMsg=`Enregistré : ${o.act}, ${cTxt(o)}${P?', '+P.t:''}${o.vm?', max '+nf(o.vm)+' km/h':''}.`+(P&&l?` Fois précédente (${fd(l.date)}) : ${cTxt(l)}, ${perf(l).t}.`:'');
+      for(const f of['kMin','kSec','kKm','kX','kMax','kDate'])delete draft[f];saveDraft();put('cardio',o.date+'-'+uid(),o);render()},
     carDel(){del('cardio',b.dataset.id);render()},
     csv(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',R=[['date','séance','exercice','série','kg','répétitions','réserve']];done().reverse().forEach(z=>z.entries.forEach(y=>y.sets.forEach((x,n)=>x.ok&&R.push([z.date,z.name,y.name,n+1,String(x.kg).replace('.',','),x.reps,y.rir]))));dl.save({filename:'seances-'+iso(new Date())+'.csv',data:'\ufeff'+R.map(r=>r.map(q).join(';')).join('\r\n')}).catch(()=>{})},
     bakOut(){give('muscu-'+iso(new Date())+'.json',JSON.stringify({app:'muscu',v:1,at:Date.now(),S}),'application/json').then(()=>{bak=Date.now();try{localStorage.setItem('muscu.bak',bak)}catch(e){}render()}).catch(()=>{})},
@@ -412,7 +433,8 @@ function setKg(e,j,v,all){const old=e.sets[j].kg;e.sets.forEach((x,n)=>{if(n===j
 const saveDraft=()=>{try{localStorage.setItem('muscu.draft',JSON.stringify(draft))}catch(e){}};
 document.addEventListener('input',ev=>{
   const t=ev.target,d=t.dataset;t.classList.remove('bad');
-  if('draft'in d){draft[t.id]=t.value;saveDraft();return}
+  if('draft'in d){draft[t.id]=t.value;saveDraft();if(t.id==='kAct'){kMsg='';t.blur();render()}if(/^k(Act|Min|Sec|Km|X|Max)$/.test(t.id))carLive();return}
+  if(t.id==='cSel'){cSel=t.value;t.blur();render();return}
   if(t.id==='kGoal'){const v=num(t.value);if(v&&v<=2000)put('prefs','cardio',{...S.prefs.cardio,goal:Math.round(v)});return}
   if(t.id==='exSel'){exSel=t.value;t.blur();render();return}
   if(t.id==='cg'||t.id==='ck'||t.id==='cOnly'){if(t.id==='cg')cg=t.value;else if(t.id==='ck')ck=t.value;else cOnly=t.checked;cx=null;t.blur();render();return}
