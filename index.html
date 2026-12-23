@@ -122,18 +122,19 @@ function valid(o){
   const tg=t=>isO(t)&&['sets','min','max','inc','rest'].every(k=>fin(t[k]));
   return Object.values(o.S.days).every(d=>str(d.name)&&fin(d.order)&&Array.isArray(d.ex)&&d.ex.every(x=>tg(x)&&str(x.name)&&ID.test(x.id)))
     &&Object.values(o.S.sessions).every(q=>str(q.name)&&DAY.test(q.date)&&fin(q.start)&&/^(active|done)$/.test(q.status)&&Array.isArray(q.entries)&&q.entries.every(e=>isO(e)&&str(e.name)&&str(e.alt)&&tg(e.t)&&Array.isArray(e.sets)&&e.sets.every(z=>isO(z)&&opt(z.kg)&&opt(z.reps)&&(!z.ok||fin(z.kg)&&fin(z.reps)))))
-    &&Object.entries(o.S.measures).every(([k,m])=>DAY.test(k)&&opt(m.kg)&&opt(m.cm)&&opt(m.mg)&&opt(m.mm))&&Object.entries(o.S.daily).every(([k,q])=>DAY.test(k)&&Array.isArray(q.sets)&&q.sets.every(fin))&&Object.values(o.S.cardio).every(c=>DAY.test(c.date)&&str(c.act)&&fin(c.min)&&opt(c.km)&&opt(c.q)&&opt(c.x)&&opt(c.vm))&&(!o.S.prefs.gym||isO(o.S.prefs.gym.off));
+    &&Object.entries(o.S.measures).every(([k,m])=>DAY.test(k)&&opt(m.kg)&&opt(m.cm)&&opt(m.mg)&&opt(m.mm)&&opt(m.mp))&&Object.entries(o.S.daily).every(([k,q])=>DAY.test(k)&&Array.isArray(q.sets)&&q.sets.every(fin))&&Object.values(o.S.cardio).every(c=>DAY.test(c.date)&&str(c.act)&&fin(c.min)&&opt(c.km)&&opt(c.q)&&opt(c.x)&&opt(c.vm))&&(!o.S.prefs.gym||isO(o.S.prefs.gym.off));
 }
 let inc=null;
+const incTxt=()=>inc?`Sauvegarde du ${new Date(inc.at).toLocaleDateString('fr-FR')} : ${Object.keys(inc.S.sessions).length} séances, ${Object.keys(inc.S.measures).length} mesures. Elle remplacera ce qui est sur ce téléphone.`:'';
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.id!=='bakIn'||!t.files[0])return;let o=null;try{o=JSON.parse(await t.files[0].text())}catch(e){}
   t.value='';if(!valid(o)){$('#bakMsg').textContent='Ce fichier n’est pas une sauvegarde valide. Rien n’a changé.';return}
-  inc=o;$('#bakMsg').textContent=`Sauvegarde du ${new Date(o.at).toLocaleDateString('fr-FR')} : ${Object.keys(o.S.sessions).length} séances, ${Object.keys(o.S.measures).length} mesures. Elle remplacera ce qui est sur ce téléphone.`;$('#bakGo').hidden=false});
+  inc=o;$('#bakMsg').textContent=incTxt();$('#bakGo').hidden=false});
 async function boot(){net.state='ok';const ac=active();if(ac)subst(ac);dl={save:o=>give(o.filename,o.data,'text/csv')};refresh();
   try{navigator.storage?.persist?.()}catch(e){}
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 function vBak(){const n=done().length,old=n&&(Date.now()-bak)/864e5>14;
-  return`<h2>Sauvegarde</h2><p>Tes données sont uniquement sur ce téléphone. Exporte une sauvegarde de temps en temps et garde-la dans Fichiers ou envoie-la-toi.</p><p class="${old?'':'soft'}">${bak?'Dernier export : '+new Date(bak).toLocaleDateString('fr-FR'):'Aucun export pour l’instant'}.${old?' <b>Pense à en faire un.</b>':''}</p><div class="row"><button class="pri" data-act="bakOut">Exporter une sauvegarde</button></div><label>Restaurer une sauvegarde<input id="bakIn" type="file" accept=".json,application/json"></label><p id="bakMsg" role="alert"></p><div class="row"><button id="bakGo" class="del" data-act="bakGo" hidden>Remplacer mes données</button></div>`}
+  return`<h2>Sauvegarde</h2><p>Tes données sont uniquement sur ce téléphone. Exporte une sauvegarde de temps en temps et garde-la dans Fichiers ou envoie-la-toi.</p><p class="${old?'':'soft'}">${bak?'Dernier export : '+new Date(bak).toLocaleDateString('fr-FR'):'Aucun export pour l’instant'}.${old?' <b>Pense à en faire un.</b>':''}</p><div class="row"><button class="pri" data-act="bakOut">Exporter une sauvegarde</button></div><label>Restaurer une sauvegarde<input id="bakIn" type="file" accept=".json,application/json"></label><p id="bakMsg" role="alert">${incTxt()}</p><div class="row"><button id="bakGo" class="del" data-act="bakGo" ${inc?'':'hidden'}>Remplacer mes données</button></div>`}
 
 /* Répertoire : groupe -> nom|matériel */
 const KIT={b:'Barre',h:'Haltères',m:'Machine',p:'Poulie',c:'Poids du corps'};
@@ -227,6 +228,7 @@ let open=0,edit=null,recap=null,exSel=null,openEx=null,pv=null,swap=false,swapKe
 let draft={};try{draft=JSON.parse(localStorage.getItem('muscu.draft')||'{}')}catch(e){}
 const tab=()=>({'#evolution':'evo','#exercices':'cat','#programme':'prog'})[location.hash]||'sea';
 function render(){
+  stale=false;
   const t=tab();document.querySelectorAll('nav a').forEach((a,i)=>i===['sea','evo','cat','prog'].indexOf(t)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(edit&&!S.sessions[edit])edit=null;
   if(kEd&&!S.cardio[kEd])kEd=null;
@@ -386,13 +388,13 @@ function vEvo(){
   if(r.length>2){const x=r.map(m=>day(m.date)/6048e5),y=r.map(m=>m.kg),mx=x.reduce((a,b)=>a+b)/x.length,my=y.reduce((a,b)=>a+b)/y.length,v=x.reduce((a,q)=>a+(q-mx)**2,0);
     if((x.slice(-1)[0]-x[0])>=1){const b=x.reduce((a,q,i)=>a+(q-mx)*(y[i]-my),0)/v;tr=`<p>Tendance sur 4 semaines : <b>${b>0?'+':''}${nf(b)} kg par semaine</b>.</p>`}}
   const l30=new Date();l30.setDate(l30.getDate()-30);
-  let h=`<h2>Mes mesures</h2><div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label>Poids (kg)<input id="mKg" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mKg)}"></label><label>Tour de taille (cm)<input id="mCm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mCm)}"></label><label>Masse grasse (%)<input id="mMg" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mMg)}"></label><label>Masse musculaire (kg)<input id="mMm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mMm)}"></label></div><label>Date, si ce n’est pas aujourd’hui<input id="mDate" data-draft type="date" value="${esc(draft.mDate)}"></label><p class="soft small">Remplis seulement ce que tu as mesuré.</p><p id="msg" role="alert"></p><div class="row"><button class="pri" data-act="mSave">Enregistrer</button></div>${tr}`;
+  let h=`<h2>Mes mesures</h2><div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label>Poids (kg)<input id="mKg" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mKg)}"></label><label>Tour de taille (cm)<input id="mCm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mCm)}"></label><label>Masse grasse (%)<input id="mMg" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mMg)}"></label><label>Masse musculaire (%)<input id="mMm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mMm)}"></label></div><label>Date, si ce n’est pas aujourd’hui<input id="mDate" data-draft type="date" value="${esc(draft.mDate)}"></label><p class="soft small">Remplis seulement ce que tu as mesuré.</p><p id="msg" role="alert"></p><div class="row"><button class="pri" data-act="mSave">Enregistrer</button></div>${tr}`;
   h+=profBox();
   if(w.length)h+='<p class="soft small">Poids, kg</p><svg class="chart" data-c="kg"></svg>';
   if(M.some(m=>m.cm!=null))h+='<p class="soft small">Tour de taille, cm</p><svg class="chart" data-c="cm"></svg>';
   if(M.some(m=>m.mg!=null))h+='<p class="soft small">Masse grasse, %</p><svg class="chart" data-c="mg"></svg>';
-  if(M.some(m=>m.mm!=null))h+='<p class="soft small">Masse musculaire, kg</p><svg class="chart" data-c="mm"></svg>';
-  if(M.length)h+=`<details><summary>Toutes les mesures (${M.length})</summary><div>${M.slice().reverse().map(m=>`<div class="pick"><span>${fd(m.date)}<br><b>${[m.kg!=null&&nf(m.kg)+' kg',m.cm!=null&&nf(m.cm)+' cm de tour',m.mg!=null&&nf(m.mg)+' % de graisse',m.mm!=null&&nf(m.mm)+' kg de muscle'].filter(Boolean).join(', ')}</b></span><button class="del" data-act="mDel" data-id="${m.date}" data-arm>Supprimer</button></div>`).join('')}</div></details>`;
+  if(M.some(m=>m.mp!=null))h+='<p class="soft small">Masse musculaire, %</p><svg class="chart" data-c="mp"></svg>';
+  if(M.length)h+=`<details><summary>Toutes les mesures (${M.length})</summary><div>${M.slice().reverse().map(m=>`<div class="pick"><span>${fd(m.date)}<br><b>${[m.kg!=null&&nf(m.kg)+' kg',m.cm!=null&&nf(m.cm)+' cm de tour',m.mg!=null&&nf(m.mg)+' % de graisse',m.mp!=null&&nf(m.mp)+' % de muscle'+(m.kg?' (≈ '+nf(m.mp*m.kg/100)+' kg)':''),/* ancien champ en kg */m.mm!=null&&nf(m.mm)+' kg de muscle'].filter(Boolean).join(', ')}</b></span><button class="del" data-act="mDel" data-id="${m.date}" data-arm>Supprimer</button></div>`).join('')}</div></details>`;
   h+=puEvo()+wkBars()+kcalBox()+'<h2>Force par exercice</h2>';
   if(exSel){const q=hist(names[exSel]);h+=`<label>Exercice<select id="exSel">${Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${esc(k)}" ${k===exSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">Maximum estimé sur une répétition, kg (formule d’Epley : une estimation, pas une mesure)</p><svg class="chart" data-c="ex"></svg>${q.slice(0,5).map(x=>`<div class="pick"><span>${fd(x.date)}</span><b>${setTxt(x)}</b></div>`).join('')}`}
   else h+='<p>Les courbes apparaîtront après ta première séance terminée.</p>';
@@ -481,9 +483,9 @@ document.addEventListener('click',ev=>{
       if(s.status==='active'){s.status='done';s.end=Date.now();recap=id;setRest(0)}else edit=null;open=0;save();scrollTo(0,0)},
     drop(){del('sessions',id);edit=null;setRest(0);render();scrollTo(0,0)},
     edit(){edit=b.dataset.id;open=0;render();scrollTo(0,0)},
-    mSave(){const F={kg:['mKg',20,400,'Le poids se note en kg.'],cm:['mCm',40,250,'Le tour de taille se note en cm.'],mg:['mMg',3,65,'La masse grasse se note en %, entre 3 et 65.'],mm:['mMm',10,150,'La masse musculaire se note en kg.']},d=$('#mDate').value||iso(new Date()),o={...S.measures[d]};let any=false;
+    mSave(){const F={kg:['mKg',20,400,'Le poids se note en kg.'],cm:['mCm',40,250,'Le tour de taille se note en cm.'],mg:['mMg',3,65,'La masse grasse se note en %, entre 3 et 65.'],mp:['mMm',10,95,'La masse musculaire se note en %, entre 10 et 95.']},d=$('#mDate').value||iso(new Date()),o={...S.measures[d]};let any=false;
       for(const k in F){const[id,lo,hi,t]=F[k],v=num($('#'+id).value);if(!v)continue;if(v<lo||v>hi){$('#'+id).classList.add('bad');return msg(t)}o[k]=v;any=true}
-      if(!any)return msg('Indique au moins une mesure.');if(o.mm&&o.kg&&o.mm>=o.kg){$('#mMm').classList.add('bad');return msg('La masse musculaire doit être plus basse que le poids. Si ta balance l’affiche en %, convertis-la en kg.')}
+      if(!any)return msg('Indique au moins une mesure.');if(o.mp&&o.mg&&o.mp+o.mg>100){$('#mMm').classList.add('bad');return msg('Masse grasse et masse musculaire dépassent 100 % à elles deux. Vérifie les valeurs.')}if(o.mp)delete o.mm;
       for(const k of['mKg','mCm','mMg','mMm','mDate'])delete draft[k];saveDraft();put('measures',d,o);render()},
     puAdd(){const v=num($('#uN').value),t=iso(new Date()),d=$('#uD')?.value||t,e=v&&v<=1000&&v===Math.round(v)?d>t?'Cette date est dans le futur.':'':'Indique un nombre de répétitions.';if(e){$('#uMsg').textContent=e;return}
       delete draft.uN;delete draft.uD;saveDraft();put('daily',d,{sets:[...pu(d),v]});render()},
@@ -538,7 +540,7 @@ document.addEventListener('input',ev=>{
 document.addEventListener('change',ev=>{const t=ev.target,b=t.closest('[data-day]');if(!b||!/^(min|max)$/.test(t.dataset.p))return;
   const o=S.days[b.dataset.day],x=o.ex[b.dataset.x];if(x.min>x.max){if(t.dataset.p==='min')x.max=x.min;else x.min=x.max;for(const k of['min','max'])$(`#${k}-${x.id}`).value=x[k];t.closest('details').querySelector('summary').textContent=exSum(x);put('days',b.dataset.day,o)}});
 document.addEventListener('focusin',e=>{if(e.target.dataset.f)e.target.select()});
-document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k){if(e.target.open)openEx=k;else if(openEx===k)openEx=null}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='uAll')puOpen=e.target.open;const k=e.target.dataset?.k;if(k){if(e.target.open)openEx=k;else if(openEx===k)openEx=null}},true);
 addEventListener('hashchange',()=>{edit=null;profOpen=puOpen=false;kEd=null;recap=null;open=0;swap=false;cx=null;render();scrollTo(0,0)});
 render();tick();pics();boot();
 }
