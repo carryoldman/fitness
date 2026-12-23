@@ -123,7 +123,7 @@ let inc=null;
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.id!=='bakIn'||!t.files[0])return;let o=null;try{o=JSON.parse(await t.files[0].text())}catch(e){}
   t.value='';if(!valid(o)){$('#bakMsg').textContent='Ce fichier n’est pas une sauvegarde valide. Rien n’a changé.';return}
   inc=o;$('#bakMsg').textContent=`Sauvegarde du ${new Date(o.at).toLocaleDateString('fr-FR')} : ${Object.keys(o.S.sessions).length} séances, ${Object.keys(o.S.measures).length} mesures. Elle remplacera ce qui est sur ce téléphone.`;$('#bakGo').hidden=false});
-async function boot(){net.state='ok';dl={save:o=>give(o.filename,o.data,'text/csv')};refresh();
+async function boot(){net.state='ok';const ac=active();if(ac)subst(ac);dl={save:o=>give(o.filename,o.data,'text/csv')};refresh();
   try{navigator.storage?.persist?.()}catch(e){}
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
@@ -146,7 +146,24 @@ const CAT=Object.entries({
 }).flatMap(([g,v])=>v.split(';').map(l=>{const[n,k]=l.split('|');return{n,k,g,s:slug(n)}}));
 const cat=n=>{const k=slug(n);return CAT.find(c=>c.s===k)};
 const off=n=>!!S.prefs.gym?.off?.[slug(n)];
-function setOff(n,v){const o=S.prefs.gym||{off:{}};o.off={...o.off};if(v)o.off[slug(n)]=true;else delete o.off[slug(n)];put('prefs','gym',o)}
+function setOff(n,v){const o=S.prefs.gym||{off:{}};o.off={...o.off};if(v)o.off[slug(n)]=true;else delete o.off[slug(n)];put('prefs','gym',o);if(v&&active())subst(active())}
+/* Type de mouvement, pour remplacer par un exercice comparable */
+function pat(c){const n=c.n,t=(...a)=>a.findIndex(q=>q.test(n));
+  return{Pectoraux:()=>t(/fly|deck|crossover/i),Dos:()=>t(/straight/i,/pulldown|pull-up|chin/i),'Épaules':()=>t(/press/i,/front/i,/rear|bent-over/i),Quadriceps:()=>t(/extension/i),'Ischio-jambiers':()=>t(/curl/i),Fessiers:()=>t(/thrust|bridge/i,/lunge/i,/deadlift/i)}[c.g]?.()??0}
+/* Remplaçant d'un exercice absent : d'abord ceux notés dans le programme, puis même mouvement, puis même muscle */
+function pickAlt(x,used){const c=cat(x.name),own=String(x.alt||'').split(',').map(a=>slug(a.trim())),A=alts(x.name,x.alt,used);
+  const sc=n=>{const q=cat(n);return own.includes(slug(n))?0:q&&c?(pat(q)===pat(c)?1:3)+(q.k==='c'&&c.k!=='c'?1:0):5};
+  return A.map((n,i)=>[sc(n),i,n]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0]?.[2]}
+/* Programme tel qu'il sera fait : le programme enregistré ne change pas */
+function real(d){const used=d.ex.filter(x=>!off(x.name)).map(x=>x.name);
+  return d.ex.map(x=>{if(!off(x.name))return{x};const n=pickAlt(x,used);if(!n)return{x:null,from:x};used.push(n);return{x:{...x,name:n,...kitOf(n,x)},from:x}})}
+const todo=d=>real(d).filter(q=>q.x);
+const instead=n=>`${n} n’est pas dans ta gym : remplacé automatiquement. `;
+function subst(id){const s=S.sessions[id];let ch=false;
+  s.entries=s.entries.filter(e=>{if(!off(e.name)||oks(e).length)return true;
+    const n=pickAlt(e,s.entries.filter(q=>q!==e).map(q=>q.name));ch=true;if(!n)return s.entries.length===1;
+    const N=entry({...e.t,...kitOf(n,e.t),name:n,alt:e.alt,id:e.src});N.why=instead(e.name)+N.why;Object.assign(e,N);return true});
+  if(ch){open=Math.min(open,s.entries.length-1);put('sessions',id,s)}}
 /* Réglages propres au matériel : palier et consigne de saisie */
 function kitOf(n,x){const c=cat(n);if(!c)return{inc:x.inc,note:''};
   if(c.s==='assisted-pull-up')return{inc:0,note:'Note le poids d’assistance : progresser, c’est le baisser.'};
@@ -182,7 +199,7 @@ function suggest(x){
   }
   return{kg:l.kg,reps:i=>Math.max(x.min,Math.min(x.max,(l.sets[i]||l.sets.slice(-1)[0]).reps+1)),why:past+'Même charge, vise une répétition de plus.'};
 }
-function entry(x){const s=suggest(x);return{name:x.name,note:x.note||'',alt:x.alt||'',t:{sets:x.sets,min:x.min,max:x.max,inc:x.inc,rest:x.rest},why:s.why,rir:null,sets:Array.from({length:x.sets},(_,i)=>({kg:s.kg,reps:s.reps(i),ok:false}))}}
+function entry(x){const s=suggest(x);return{src:x.id||null,name:x.name,note:x.note||'',alt:x.alt||'',t:{sets:x.sets,min:x.min,max:x.max,inc:x.inc,rest:x.rest},why:s.why,rir:null,sets:Array.from({length:x.sets},(_,i)=>({kg:s.kg,reps:s.reps(i),ok:false}))}}
 function nextDay(){const D=days(),l=done().find(s=>D.some(d=>d.id===s.dayId));return l?D[(D.findIndex(d=>d.id===l.dayId)+1)%D.length]:D[0]}
 
 /* Barre : un disque par exercice */
@@ -214,12 +231,12 @@ function render(){
 function vHome(){
   const D=days(),n=nextDay();
   if(!n)return[`<h1>Carnet de muscu</h1>${bar([0,0,0,0])}`,net.state==='load'?'<p>Chargement du programme…</p>':net.state==='off'?'<p>Le programme n’a pas pu être chargé. Vérifie le réseau ; la page réessaie toute seule.</p>':'<h2>Aucune séance au programme</h2><p>Crée ta première séance dans l’onglet <a href="#programme">Programme</a>.</p>'];
-  const wk=new Date();wk.setDate(wk.getDate()-(wk.getDay()+6)%7);const c=done().filter(s=>s.date>=iso(wk)).length;
+  const all=real(n),R=all.filter(q=>q.x),miss=all.filter(q=>!q.x).map(q=>q.from.name);const wk=new Date();wk.setDate(wk.getDate()-(wk.getDay()+6)%7);const c=done().filter(s=>s.date>=iso(wk)).length;
   const r=recap&&S.sessions[recap];let rc='';
   if(r){const o=r.entries.flatMap(oks),pr=r.entries.filter(e=>{const h=hist(e.name),m=h.find(q=>q.id===recap);return m&&h.length>1&&h.every(q=>q.id===recap||q.kg<m.kg)}).map(e=>e.name);
     rc=`<h2>Séance enregistrée</h2><div class="nums"><div><div class="big">${Math.max(1,Math.round((r.end-r.start)/6e4))}</div><span>minutes</span></div><div><div class="big">${o.length}</div><span>séries</span></div><div><div class="big">${nf(o.reduce((a,s)=>a+s.kg*s.reps,0))}</div><span>kg × répétitions</span></div></div>${pr.length?`<p>Charge la plus haute enregistrée : ${pr.map(esc).join(', ')}.</p>`:''}`}
-  return[`<p>Prochaine séance</p><h1>${esc(n.name)}</h1>${bar(n.ex.map(()=>1))}<p>${n.ex.length} exercices, ${n.ex.reduce((a,x)=>a+x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
-  rc+`<h2>Au menu</h2>${n.ex.map(x=>{const s=suggest(x);return`<div class="pick">${pic(x.name,'th')}<div><b>${esc(x.name)}</b><br><span class="soft">${x.sets} × ${x.min} à ${x.max}</span>${off(x.name)?'<br><span class="warn small">Pas dans ta gym : utilise Remplacer pendant la séance</span>':''}</div><b>${s.kg==null?'à trouver':nf(s.kg)+' kg'}</b></div>`}).join('')}`+
+  return[`<p>Prochaine séance</p><h1>${esc(n.name)}</h1>${bar(R.map(()=>1))}<p>${R.length} exercices, ${R.reduce((a,q)=>a+q.x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
+  rc+`<h2>Au menu</h2>${miss.length?`<p class="warn">Aucune alternative disponible pour ${miss.map(esc).join(', ')} : non inclus.</p>`:''}${R.map(({x,from})=>{const s=suggest(x);return`<div class="pick">${pic(x.name,'th')}<div><b>${esc(x.name)}</b><br><span class="soft">${x.sets} × ${x.min} à ${x.max}</span>${from?`<br><span class="soft small">À la place de ${esc(from.name)}</span>`:''}</div><b>${s.kg==null?'à trouver':nf(s.kg)+' kg'}</b></div>`}).join('')}`+
   (D.length>1?`<h2>Faire une autre séance</h2>${D.filter(d=>d.id!==n.id).map(d=>`<div class="pick"><b>${esc(d.name)}</b><button data-act="start" data-id="${d.id}">Commencer</button></div>`).join('')}`:'')];
 }
 function vSession(id){
@@ -233,24 +250,25 @@ function vSession(id){
       h+=pic(e.name,'pic')+`<p class="why"><b>${e.t.sets} × ${e.t.min} à ${e.t.max}</b>, repos ${e.t.rest} s. ${past?'':esc(e.why)}${e.note?'<br>'+esc(e.note):''}</p><div class="set head"><span></span><span></span><span>kg</span><span></span><span>répét.</span><span>fait</span></div>`;
       e.sets.forEach((x,j)=>{h+=`<div class="set"><span>${j+1}</span><button data-act="kg" data-j="${j}" data-d="-1" aria-label="Moins de poids, série ${j+1}">−</button><input id="kg-${i}-${j}" data-f="kg" data-j="${j}" inputmode="decimal" autocomplete="off" aria-label="Poids en kg, série ${j+1}" value="${x.kg==null?'':esc(String(x.kg).replace('.',','))}"><button data-act="kg" data-j="${j}" data-d="1" aria-label="Plus de poids, série ${j+1}">+</button><input id="re-${i}-${j}" data-f="reps" data-j="${j}" inputmode="numeric" autocomplete="off" aria-label="Répétitions, série ${j+1}" value="${x.reps??''}"><button class="tick" data-act="tick" data-j="${j}" aria-pressed="${x.ok}" aria-label="Série ${j+1} faite">✓</button></div>`});
       h+=`<h4>Répétitions en réserve</h4><p class="small soft">Après la dernière série : combien aurais-tu pu en faire de plus ?</p><div class="seg" role="group" aria-label="Répétitions en réserve">${[0,1,2,3].map(r=>`<button data-act="rir" data-r="${r}" aria-pressed="${e.rir===r}">${r===3?'3 ou +':r}</button>`).join('')}</div>`;
-      h+=`<div class="row"><button data-act="addSet">Ajouter une série</button>${e.sets.length>1&&!e.sets.slice(-1)[0].ok?'<button data-act="rmSet">Retirer une série</button>':''}${k?'':'<button data-act="swap">Remplacer</button>'}</div>`;
-      if(swap&&!k){const A=alts(e.name,e.alt,s.entries.map(q=>q.name)),inD=S.days[s.dayId]?.ex.some(x=>slug(x.name)===slug(e.name));
-        h+=(cat(e.name)?`<label class="chk"><input type="checkbox" id="swapOff" ${off(e.name)?'checked':''}>${esc(e.name)} n’est pas dans ma gym</label>`:'')+(inD?`<label class="chk"><input type="checkbox" id="swapKeep" ${swapKeep?'checked':''}>Changer aussi dans mon programme</label>`:'')+`<div class="alts">${A.map(a=>`<button data-act="swapTo" data-n="${esc(a)}">${pic(a,'pic')}${esc(a)}${cat(a)?`<br><small class="soft">${KIT[cat(a).k]}</small>`:''}</button>`).join('')}</div><label>Autre exercice<input id="swapName" autocomplete="off"></label><div class="row"><button data-act="swapTo">Utiliser cet exercice</button></div>`}
+      h+=`<div class="row"><button data-act="addSet">Ajouter une série</button>${e.sets.length>1&&!e.sets.slice(-1)[0].ok?'<button data-act="rmSet">Retirer une série</button>':''}${k?'':'<button data-act="swap">Remplacer</button>'+(cat(e.name)&&!past?'<button data-act="noGym">Pas dans ma gym</button>':'')}</div>`;
+      if(swap&&!k){const A=alts(e.name,e.alt,s.entries.map(q=>q.name)),inD=!!src(s,e);
+        h+=(inD?`<label class="chk"><input type="checkbox" id="swapKeep" ${swapKeep?'checked':''}>Changer aussi dans mon programme</label>`:'')+`<div class="alts">${A.map(a=>`<button data-act="swapTo" data-n="${esc(a)}">${pic(a,'pic')}${esc(a)}${cat(a)?`<br><small class="soft">${KIT[cat(a).k]}</small>`:''}</button>`).join('')}</div><label>Autre exercice<input id="swapName" autocomplete="off"></label><div class="row"><button data-act="swapTo">Utiliser cet exercice</button></div>`}
     }
     h+='</section>';
   });
   h+=`<h2>Ajouter un exercice</h2><label>Nom<input id="addName" autocomplete="off"></label><div class="row"><button data-act="addEx">Ajouter à cette séance</button></div><label>Date de la séance<input id="sDate" type="date" value="${esc(s.date)}"></label><p id="msg" role="alert"></p><div class="row"><button class="pri" data-act="finish">${past?'Fermer':'Terminer la séance'}</button><button class="del" data-act="drop" data-arm>${past?'Supprimer la séance':'Abandonner'}</button></div>`;
   return[head,h];
 }
+const src=(s,e)=>S.days[s.dayId]?.ex.find(x=>e.src?x.id===e.src:slug(x.name)===slug(e.name));
 let cg='Pectoraux',ck='',cx=null,cOnly=false,cMsg='';
 function vCat(){
-  const L=CAT.filter(c=>c.g===cg&&(!ck||c.k===ck)&&(!cOnly||!off(c.n))),D=days(),gs=[...new Set(CAT.map(c=>c.g))],inP=k=>D.filter(d=>d.ex.some(x=>slug(x.name)===k));
+  const L=CAT.filter(c=>c.g===cg&&(!ck||c.k===ck)&&(!cOnly||!off(c.n))),D=days(),gs=[...new Set(CAT.map(c=>c.g))],TD=D.map(d=>[d,todo(d)]),inP=k=>TD.filter(q=>q[1].some(({x})=>slug(x.name)===k)).map(q=>q[0]);
   let h=`<div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px"><label>Muscle<select id="cg">${gs.map(g=>`<option ${g===cg?'selected':''}>${g}</option>`).join('')}</select></label><label>Matériel<select id="ck"><option value="">Tout</option>${Object.entries(KIT).map(([k,v])=>`<option value="${k}" ${k===ck?'selected':''}>${v}</option>`).join('')}</select></label></div><label class="chk"><input type="checkbox" id="cOnly" ${cOnly?'checked':''}>Seulement ce qu’il y a dans ma gym</label>`;
   h+=L.length?'<div class="cat">'+L.map(c=>{const o=cx===c.s,no=off(c.n),P=inP(c.s);
     let t=`<section id="c-${c.s}" class="${o?'on ':''}${no?'no':''}"><button data-act="cOpen" data-s="${c.s}" aria-expanded="${o}">${pic(c.n,'pic')}${esc(c.n)}<small>${no?'<span class="warn">Pas dans ma gym</span>':KIT[c.k]}${P.length?', dans '+P.map(d=>esc(d.name)).join(' et '):''}</small></button>`;
     if(o){
       const opt=D.filter(d=>!P.includes(d)).map(d=>{const same=d.ex.filter(x=>cat(x.name)?.g===c.g),rest=d.ex.filter(x=>!same.includes(x));return`<optgroup label="${esc(d.name)}">${same.map(x=>`<option value="r:${d.id}:${x.id}">Remplacer ${esc(x.name)}</option>`).join('')}<option value="a:${d.id}">Ajouter en plus</option>${rest.map(x=>`<option value="r:${d.id}:${x.id}">Remplacer ${esc(x.name)} (autre muscle)</option>`).join('')}</optgroup>`}).join('');
-      t+=`<div class="in"><div class="row"><button data-act="cOff" data-s="${c.s}">${no?'Finalement, il est dans ma gym':'Pas dans ma gym'}</button></div>${opt?`<label>Mettre dans mon programme<select id="cTo"><option value="">Choisir où</option>${opt}</select></label><div class="row"><button class="pri" data-act="cUse" data-s="${c.s}">Appliquer</button></div>`:''}<p id="msg" role="alert">${esc(cMsg)}</p></div>`}
+      t+=`<div class="in"><div class="row"><button data-act="cOff" data-s="${c.s}">${no?'Finalement, il est dans ma gym':'Pas dans ma gym'}</button></div>${opt&&!no?`<label>Mettre dans mon programme<select id="cTo"><option value="">Choisir où</option>${opt}</select></label><div class="row"><button class="pri" data-act="cUse" data-s="${c.s}">Appliquer</button></div>`:''}<p id="msg" role="alert">${esc(cMsg)}</p></div>`}
     return t+'</section>'}).join('')+'</div>':'<p>Aucun exercice avec ces filtres.</p>';
   h+='<p class="soft small">Chaque exercice est classé sous le muscle qu’il vise en priorité ; beaucoup en travaillent d’autres.</p>';
   return[`<h1>Exercices</h1><p>${CAT.length} exercices par muscle. Touche un schéma pour l’agrandir, le signaler absent de ta gym ou le mettre dans ton programme.</p>`,h];
@@ -294,8 +312,8 @@ const exSum=x=>`${x.name||'Sans nom'}, ${x.sets} × ${x.min} à ${x.max}`;
 function vProg(){
   const D=days(),F=[['sets','Séries'],['min','Rép. min'],['max','Rép. max'],['inc','Palier (kg)'],['rest','Repos (s)']];
   let h=`<h2>Règles de progression</h2><p>Quand toutes les séries atteignent le haut de la fourchette avec au moins une répétition en réserve, la charge monte d’un palier. Sinon, elle reste la même et tu vises une répétition de plus.</p><p>Après deux séances de suite sous la fourchette, elle baisse d’environ 10 %. Ce sont des propositions : la charge reste modifiable à chaque série.</p>`;
-  D.forEach((d,a)=>{h+=`<h2>${esc(d.name)}</h2><label>Nom de la séance<input id="dn-${d.id}" data-d="${d.id}" data-p="name" value="${esc(d.name)}"></label><label style="margin-top:10px">Consigne<input id="dt-${d.id}" data-d="${d.id}" data-p="note" value="${esc(d.note)}"></label>`;
-    d.ex.forEach((x,i)=>{h+=`<details data-k="${x.id}" ${openEx===x.id?'open':''}><summary>${esc(exSum(x))}</summary><div data-day="${d.id}" data-x="${i}">${pic(x.name,'pic')}<label>Exercice<input id="n-${x.id}" data-p="name" value="${esc(x.name)}"></label><div class="g3">${F.map(([k,l])=>`<label>${l}<input id="${k}-${x.id}" data-p="${k}" inputmode="decimal" value="${esc(String(x[k]).replace('.',','))}"></label>`).join('')}</div><label>Remarque<input id="o-${x.id}" data-p="note" value="${esc(x.note)}"></label><label style="margin-top:10px">Remplaçants, séparés par des virgules<input id="a-${x.id}" data-p="alt" value="${esc(x.alt)}"></label><div class="row">${i?'<button data-act="xUp">Monter</button>':''}${i<d.ex.length-1?'<button data-act="xDn">Descendre</button>':''}<button class="del" data-act="xDel" data-arm>Supprimer</button></div></div></details>`});
+  D.forEach((d,a)=>{const RR=real(d);h+=`<h2>${esc(d.name)}</h2><label>Nom de la séance<input id="dn-${d.id}" data-d="${d.id}" data-p="name" value="${esc(d.name)}"></label><label style="margin-top:10px">Consigne<input id="dt-${d.id}" data-d="${d.id}" data-p="note" value="${esc(d.note)}"></label>`;
+    d.ex.forEach((x,i)=>{h+=`<details data-k="${x.id}" ${openEx===x.id?'open':''}><summary>${esc(exSum(x))}</summary>${RR[i].from?`<p class="small warn" style="margin:0 0 12px">Pas dans ta gym : ${RR[i].x?'l’app met '+esc(RR[i].x.name)+' à la place':'aucune alternative disponible, non inclus'}.</p>`:''}<div data-day="${d.id}" data-x="${i}">${pic(x.name,'pic')}<label>Exercice<input id="n-${x.id}" data-p="name" value="${esc(x.name)}"></label><div class="g3">${F.map(([k,l])=>`<label>${l}<input id="${k}-${x.id}" data-p="${k}" inputmode="decimal" value="${esc(String(x[k]).replace('.',','))}"></label>`).join('')}</div><label>Remarque<input id="o-${x.id}" data-p="note" value="${esc(x.note)}"></label><label style="margin-top:10px">Remplaçants, séparés par des virgules<input id="a-${x.id}" data-p="alt" value="${esc(x.alt)}"></label><div class="row">${i?'<button data-act="xUp">Monter</button>':''}${i<d.ex.length-1?'<button data-act="xDn">Descendre</button>':''}<button class="del" data-act="xDel" data-arm>Supprimer</button></div></div></details>`});
     h+=`<div class="row"><button data-act="xAdd" data-id="${d.id}">Ajouter un exercice</button>${a?`<button data-act="dUp" data-id="${d.id}">Avancer la séance</button>`:''}<button class="del" data-act="dDel" data-id="${d.id}" data-arm>Supprimer la séance</button></div>`});
   if(D.length||net.state!=='load')h+='<div class="row" style="margin-top:32px"><button class="pri" data-act="dAdd">Créer une séance</button></div>';
   h+=`<h2>Ce qui guide ce programme</h2><p>L’ACSM recommande de travailler chaque grand groupe musculaire au moins deux fois par semaine, avec environ 10 séries par semaine et par muscle pour la masse et des charges lourdes (environ 80 % du maximum) pour la force. <a href="https://acsm.org/resistance-training-guidelines-update-2026/">Recommandations 2026</a></p><p>Une méta-analyse associe un déficit d’environ 500 kcal par jour à l’absence de gain de masse maigre, alors que la force continue de progresser. Un déficit plus modéré est donc préférable pour viser les deux objectifs. <a href="https://portal.fis.tum.de/en/publications/energy-deficiency-impairs-resistance-training-gains-in-lean-mass-/">Résumé de l’étude</a></p><p>Renommer un exercice démarre un nouvel historique. En cas de douleur, arrête l’exercice et demande l’avis d’un professionnel de santé.</p><p class="soft small">Schémas (Programme et Exercices) : <a href="https://github.com/everkinetic/data">Everkinetic</a>, licence <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, recadrés et assemblés par deux. Les sept schémas simplifiés (Hip Thrust, Machine Hip Thrust, Machine Row, Machine Crunch, Cable Lateral Raise, Goblet Squat, Assisted Pull-Up) ont été dessinés pour cette app.</p>`;
@@ -323,7 +341,7 @@ document.addEventListener('click',ev=>{
   const box=b.closest('[data-day]'),pd=box&&S.days[box.dataset.day],i=box&&+box.dataset.x;
   const A={
     restAdd(){setRest(Math.max(rest,Date.now())+3e4)},restEnd(){setRest(0)},
-    start(){if(active())return render();const d=S.days[b.dataset.id],n=new Date(),k=iso(n)+'-'+uid();open=0;swap=false;recap=null;put('sessions',k,{status:'active',dayId:b.dataset.id,name:d.name,dayNote:d.note||'',date:iso(n),start:+n,end:null,entries:d.ex.map(entry)});render();scrollTo(0,0)},
+    start(){if(active())return render();const d=S.days[b.dataset.id],Q=todo(d);if(!Q.length)return;const n=new Date(),k=iso(n)+'-'+uid();open=0;swap=false;recap=null;put('sessions',k,{status:'active',dayId:b.dataset.id,name:d.name,dayNote:d.note||'',date:iso(n),start:+n,end:null,entries:Q.map(({x,from})=>{const e=entry(x);if(from)e.why=instead(from.name)+e.why;return e})});render();scrollTo(0,0)},
     open(){open=+b.dataset.i===open?-1:+b.dataset.i;swap=false;render()},
     kg(){const x=e.sets[j],st=e.t.inc||1;setKg(e,j,Math.max(0,Math.round(((x.kg||0)+st*b.dataset.d)*100)/100),true);put('sessions',id,s)},
     tick(){const x=e.sets[j];if(!x.ok){for(const[f,p]of[['kg','kg'],['reps','re']])if(x[f]==null||f==='reps'&&!x[f]){const q=$(`#${p}-${open}-${j}`);q.classList.add('bad');q.focus();return}}
@@ -332,12 +350,13 @@ document.addEventListener('click',ev=>{
     addSet(){const l=e.sets.slice(-1)[0];e.sets.push({kg:l?.kg??null,reps:l?.reps??e.t.min,ok:false});save()},
     rmSet(){e.sets.pop();save()},
     swap(){swap=!swap;render()},
+    noGym(){setOff(e.name,true);swap=false;render()},
     swapTo(){const n=(b.dataset.n||$('#swapName').value).trim(),old=e.name;if(!n)return $('#swapName').focus();const K=kitOf(n,e.t),alt=[old,...e.alt.split(',').map(q=>q.trim()).filter(q=>q&&q!==n)].join(', ');
-      s.entries[open]=entry({...e.t,name:n,inc:K.inc,note:K.note,alt});
-      if(swapKeep){const d=S.days[s.dayId],x=d?.ex.find(q=>slug(q.name)===slug(old));if(x){Object.assign(x,{name:n,inc:K.inc,note:K.note,alt});put('days',s.dayId,d)}}
+      const x=src(s,e);s.entries[open]=entry({...e.t,name:n,inc:K.inc,note:K.note,alt,id:e.src});
+      if(swapKeep&&x){Object.assign(x,{name:n,inc:K.inc,note:K.note,alt});put('days',s.dayId,S.days[s.dayId])}
       swap=swapKeep=false;save()},
     cOpen(){cx=cx===b.dataset.s?null:b.dataset.s;cMsg='';render();if(cx)$('#c-'+cx).scrollIntoView({block:'nearest'})},
-    cOff(){const c=CAT.find(q=>q.s===b.dataset.s);setOff(c.n,!off(c.n));cMsg='';render()},
+    cOff(){const c=CAT.find(q=>q.s===b.dataset.s);const v=!off(c.n);setOff(c.n,v);const L=v?days().flatMap(d=>real(d).filter(q=>q.from&&slug(q.from.name)===c.s).map(q=>q.x?`${q.x.name} dans ${d.name}`:`retiré de ${d.name}, faute d’alternative`)):[];cMsg=v?(L.length?'Remplacé automatiquement : '+L.join(', ')+'.':'L’app ne le proposera plus.'):'De nouveau disponible.';render()},
     cUse(){const c=CAT.find(q=>q.s===b.dataset.s),[m,di,xi]=$('#cTo').value.split(':'),d=S.days[di];if(!d)return msg('Choisis d’abord où le mettre.');
       const o=d.ex.find(q=>q.id===xi),K=kitOf(c.n,{inc:2.5});
       if(m==='r'&&!o)return;
@@ -372,7 +391,6 @@ document.addEventListener('input',ev=>{
   if('draft'in d){draft[t.id]=t.value;saveDraft();return}
   if(t.id==='exSel'){exSel=t.value;t.blur();render();return}
   if(t.id==='cg'||t.id==='ck'||t.id==='cOnly'){if(t.id==='cg')cg=t.value;else if(t.id==='ck')ck=t.value;else cOnly=t.checked;cx=null;t.blur();render();return}
-  if(t.id==='swapOff'){setOff(S.sessions[cur()].entries[open].name,t.checked);return}
   if(t.id==='swapKeep'){swapKeep=t.checked;return}
   if(t.id==='sDate'){if(t.value){const id=cur(),s=S.sessions[id];s.date=t.value;put('sessions',id,s)}return}
   if(d.f){const id=cur(),s=S.sessions[id],e=s.entries[open],v=num(t.value);if(d.f==='kg')setKg(e,+d.j,v);else e.sets[d.j].reps=v==null?null:Math.round(v);if(v==null&&e.sets[d.j].ok){e.sets[d.j].ok=false;t.closest('.set').querySelector('.tick').setAttribute('aria-pressed','false')}put('sessions',id,s);return}
