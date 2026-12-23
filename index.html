@@ -227,9 +227,10 @@ const tab=()=>({'#evolution':'evo','#exercices':'cat','#programme':'prog'})[loca
 function render(){
   const t=tab();document.querySelectorAll('nav a').forEach((a,i)=>i===['sea','evo','cat','prog'].indexOf(t)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(edit&&!S.sessions[edit])edit=null;
+  if(kEd&&!S.cardio[kEd])kEd=null;
   const id=t==='sea'?active():t==='evo'?edit:null;
-  const[a,b]=id?vSession(id):t==='sea'?vHome():t==='evo'?vEvo():t==='cat'?vCat():vProg();
-  $('#top').innerHTML=a;$('#main').innerHTML=b;status();charts();
+  const[a,b]=kEd?vCarEdit():id?vSession(id):t==='sea'?vHome():t==='evo'?vEvo():t==='cat'?vCat():vProg();
+  $('#top').innerHTML=a;$('#main').innerHTML=b;status();charts();if(kEd)carLive();
 }
 /* Cardio : journal séparé, sans effet sur l'ordre A/B/C */
 /* u : unité de distance ; m : mesure affichée ; x : réglage propre à la machine */
@@ -246,24 +247,58 @@ const cTxt=c=>[dist(c),Number.isInteger(c.min)?c.min+' min':mmss(c.min)+' min'].
 const wkOf=d=>{const x=day(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return iso(x)};
 const car=()=>Object.entries(S.cardio).map(([id,c])=>({id,...c})).sort((a,b)=>a.date===b.date?(b.u||0)-(a.u||0):a.date<b.date?1:-1);
 const goal=()=>S.prefs.cardio?.goal||60;
-const cRow=c=>{const P=perf(c),x=actOf(c.act).x;return`<div class="pick"><span>${fd(c.date)}<br><b>${esc(c.act)}, ${cTxt(c)}</b><br><span class="soft small">${[P&&P.t,c.vm&&'max '+nf(c.vm)+' km/h',c.x!=null&&x?x+' : '+nf(c.x):''].filter(Boolean).join(', ')}</span></span><button class="del" data-act="carDel" data-id="${c.id}" data-arm>Supprimer</button></div>`};
+const cRow=c=>{const P=perf(c),x=actOf(c.act).x;return`<div class="pick"><span>${fd(c.date)}<br><b>${esc(c.act)}, ${cTxt(c)}</b><br><span class="soft small">${[P&&P.t,c.vm&&'max '+nf(c.vm)+' km/h',c.x!=null&&x?x+' : '+nf(c.x):'',kcalCar(c)&&kc(kcalCar(c))].filter(Boolean).join(', ')}</span></span><button data-act="carEdit" data-id="${c.id}">Voir ou corriger</button></div>`};
+/* Calories : estimation nette (au-delà du repos) = (MET − 1) × poids × heures.
+   MET : Compendium of Physical Activities 2024 ; entre deux vitesses du tableau, interpolation linéaire.
+   Pente : terme de l'équation ACSM de la marche. Rameur : allure convertie en watts (formule Concept2). */
+const lerp=(T,v)=>{if(v<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(v<=T[i][0]){const[a,p]=T[i-1],[b,q]=T[i];return p+(q-p)*(v-a)/(b-a)}return T[T.length-1][1]};
+const WALK=[[2.5,2.8],[3.55,3],[4.35,3.5],[5.15,3.8],[5.95,4.8],[6.75,5.8],[7.55,6.8],[8.45,8.3]],
+  RUN=[[5.1,3.3],[6.6,6.5],[7.3,7.8],[8.2,8.5],[9.1,9],[9.9,9.3],[10.8,10.5],[11.3,11],[12.1,11.8],[12.9,12],[13.8,12.5],[14.5,13],[15.2,14.8],[16.1,14.8],[17.7,16.8],[19.3,18.5]],
+  ROW=[[75,5],[125,7.5],[175,11],[225,14]],SWIM=[[34,5.8],[45.7,8],[68.6,10.5]],LIFT=3.5;
+function metOf(c){const v=c.km&&c.min?c.km/c.min*60:0;switch(c.act){
+  case'Marche rapide':return v?lerp(WALK,v):null;
+  case'Marche inclinée':return v?lerp(WALK,v)+1.8*(v*1000/60)*Math.min(40,Math.max(0,c.x||0))/100/3.5:null;
+  case'Course':return v?lerp(RUN,v):null;
+  case'Vélo':return 6.8;case'Vélo elliptique':return 5;case'Escalier':return 9.3;
+  case'Rameur':return v?lerp(ROW,2.8*(v/3.6)**3):5;
+  case'Natation':return v?lerp(SWIM,v*1000/60):5.8}return null}
+/* Dernier poids noté à cette date, sinon le premier noté ensuite */
+function kgAt(d){const M=Object.entries(S.measures).filter(([,m])=>m.kg!=null).sort((a,b)=>a[0]<b[0]?-1:1);return(M.filter(([k])=>k<=d).pop()||M[0]||[])[1]?.kg??null}
+const kcalNet=(met,kg,min)=>met&&kg&&min?(met-1)*kg*min/60:null;
+const kcalCar=c=>kcalNet(metOf(c),kgAt(c.date||iso(new Date())),c.min);
+/* Durée de séance invraisemblable (saisie après coup, séance oubliée ouverte) : 3 min par série */
+function liftMin(s){const n=s.entries.flatMap(oks).length,m=(s.end-s.start)/6e4;return!n?{m:0}:s.min?{m:s.min}:m>=n&&m<=180?{m}:{m:n*3,est:true}}
+const kcalLift=s=>kcalNet(LIFT,kgAt(s.date),liftMin(s).m);
+const kc=v=>'≈ '+Math.round(v/10)*10+' kcal';
 /* Lit le formulaire : {o} ou {err,f} */
 function carRead(){const a=ACT[$('#kAct').value],mi=num($('#kMin').value)||0,se=num($('#kSec').value)||0,k=num($('#kKm').value),x=$('#kX')&&num($('#kX').value);
   if(!(mi+se/60)||mi>1000||se>=60)return{err:se>=60?'Les secondes vont de 0 à 59.':'Indique la durée.',f:se>=60?'#kSec':'#kMin'};
   const o={act:a.n,min:mi+se/60};if(k){if(a.u==='étages')o.q=k;else o.km=a.u==='m'?k/1000:k}if(x!=null)o.x=x;const vm=$('#kMax')&&num($('#kMax').value);if(vm){const P=perf(o);if(P&&vm<P.v-.05)return{err:'La vitesse max est plus basse que la vitesse moyenne ('+nf(P.v)+' km/h). Vérifie la durée et la distance.',f:'#kMax',P};o.vm=vm}return{o}}
-function carLive(){const q=carRead(),P=q.o?perf(q.o):q.P;$('#kV').textContent=P?'Moyenne : '+P.t:'';$('#msg').textContent=''}
+function carLive(){const q=carRead(),P=q.o?perf(q.o):q.P;$('#kV').textContent=P?'Moyenne : '+P.t:'';const k=q.o&&kcalCar({...q.o,date:$('#kDate').value});$('#kC').innerHTML=k?kc(k)+' en plus du repos':kgAt(iso(new Date()))?'':'Note ton poids dans <a href="#evolution">Évolution</a> pour estimer les calories.';$('#msg').textContent=''}
 const tabs=k=>`<div class="tabs" role="group" aria-label="Choisir une séance">${days().map(d=>[d.id,d.name]).concat([['cardio','Cardio']]).map(([i,n])=>`<button data-act="pv" data-id="${i}" aria-pressed="${i===k}">${esc(n)}</button>`).join('')}</div>`;
+/* Même formulaire pour noter (brouillon gardé) et pour corriger (kE, sans toucher au brouillon) */
+function carForm(){const D=kEd?kE:draft,A=ACT[D.kAct]||ACT[0],sel=(id,L,d)=>`<select id="${id}" data-draft>${L.map((l,i)=>`<option value="${i}" ${+(D[id]??d)===i?'selected':''}>${l}</option>`).join('')}</select>`;
+  return`<label>Activité${sel('kAct',ACT.map(a=>a.n),0)}</label><div class="g3"><label>Durée (min)<input id="kMin" data-draft inputmode="decimal" autocomplete="off" value="${esc(D.kMin)}"></label><label>Secondes<input id="kSec" data-draft inputmode="numeric" autocomplete="off" value="${esc(D.kSec)}"></label><label>${A.u==='étages'?'Étages':'Distance ('+A.u+')'}<input id="kKm" data-draft inputmode="decimal" autocomplete="off" value="${esc(D.kKm)}"></label></div><div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr))">${A.u==='km'?`<label>Vitesse max (km/h)<input id="kMax" data-draft inputmode="decimal" autocomplete="off" value="${esc(D.kMax)}"></label>`:''}${A.x?`<label>${A.x}<input id="kX" data-draft inputmode="decimal" autocomplete="off" value="${esc(D.kX)}"></label>`:''}</div>${A.u==='km'?'<p class="soft small">Vitesse max'+(A.x?' et '+A.x.toLowerCase():'')+' : facultatif. La vitesse moyenne se calcule seule.</p>':''}<p class="big" id="kV" style="font-size:26px;min-height:28px" aria-live="polite"></p><p id="kC" class="soft"></p><label>${kEd?'Date de la séance':'Date, si ce n’est pas aujourd’hui'}<input id="kDate" data-draft type="date" value="${esc(D.kDate)}"></label><p id="msg" role="alert">${esc(kMsg)}</p><div class="row"><button class="pri" data-act="carAdd">Enregistrer</button>${kEd?`<button data-act="carBack">Annuler</button><button class="del" data-act="carDel" data-id="${esc(kEd)}" data-arm>Supprimer la séance</button>`:''}</div>`}
+function vCarEdit(){const c=S.cardio[kEd];return[`<h1>Corriger la séance</h1><p>${esc(c.act)}, ${fd(c.date)}</p>`,`<div style="height:24px"></div>`+carForm()]}
 function vCardio(){
-  const A=ACT[draft.kAct]||ACT[0],C=car(),w=C.filter(c=>wkOf(c.date)===wkOf(iso(new Date()))),m=w.reduce((a,c)=>a+c.min,0),g=goal(),sel=(id,L,d)=>`<select id="${id}" data-draft>${L.map((l,i)=>`<option value="${i}" ${+(draft[id]??d)===i?'selected':''}>${l}</option>`).join('')}</select>`;
+  const C=car(),w=C.filter(c=>wkOf(c.date)===wkOf(iso(new Date()))),m=w.reduce((a,c)=>a+c.min,0),g=goal();
   return[tabs('cardio')+`<h1>Cardio</h1><div class="nums" style="--soft:#dfe7ff"><div><div class="big">${nf(Math.round(m))}</div><span>min cette semaine</span></div><div><div class="big">${w.length}</div><span>séance${w.length>1?'s':''}</span></div><div><div class="big">${nf(g)}</div><span>min visées</span></div></div><div class="prog" role="img" aria-label="${Math.round(m/g*100)} % de l’objectif"><i style="width:${Math.min(100,m/g*100)}%"></i></div>`,
-  `<h2>Noter une séance</h2><label>Activité${sel('kAct',ACT.map(a=>a.n),0)}</label><div class="g3"><label>Durée (min)<input id="kMin" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kMin)}"></label><label>Secondes<input id="kSec" data-draft inputmode="numeric" autocomplete="off" value="${esc(draft.kSec)}"></label><label>${A.u==='étages'?'Étages':'Distance ('+A.u+')'}<input id="kKm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kKm)}"></label></div><div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr))">${A.u==='km'?`<label>Vitesse max (km/h)<input id="kMax" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kMax)}"></label>`:''}${A.x?`<label>${A.x}<input id="kX" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kX)}"></label>`:''}</div>${A.u==='km'?'<p class="soft small">Vitesse max'+(A.x?' et '+A.x.toLowerCase():'')+' : facultatif. La vitesse moyenne se calcule seule.</p>':''}<p class="big" id="kV" style="font-size:26px;min-height:28px" aria-live="polite"></p><label>Date, si ce n’est pas aujourd’hui<input id="kDate" data-draft type="date" value="${esc(draft.kDate)}"></label><p id="msg" role="alert">${esc(kMsg)}</p><div class="row"><button class="pri" data-act="carAdd">Enregistrer</button></div>
+  `<h2>Noter une séance</h2>${carForm()}
   <label>Objectif par semaine (min)<input id="kGoal" inputmode="numeric" value="${nf(g)}"></label>
   <h2>Séances de cardio</h2>${C.length?C.slice(0,40).map(cRow).join(''):'<p>Aucune séance notée.</p>'}`];
 }
 function wkBars(){const C=car();if(!C.length)return'';const t={},d=day(wkOf(iso(new Date()))),W=[];C.forEach(c=>t[wkOf(c.date)]=(t[wkOf(c.date)]||0)+c.min);
   for(let i=0;i<8;i++){W.unshift(iso(d));d.setDate(d.getDate()-7)}const mx=Math.max(goal(),...W.map(w=>t[w]||0));
   return`<h2>Cardio</h2><p class="soft small">Minutes par semaine, semaine du</p>${W.map(w=>`<div class="wk"><span>${day(w).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><div><i style="width:${(t[w]||0)/mx*100}%"></i></div><b>${nf(Math.round(t[w]||0))}</b></div>`).join('')}`+(()=>{const N=[...new Set(C.filter(perf).map(c=>c.act))];if(!N.length)return'';if(!N.includes(cSel))cSel=N[0];const L=C.filter(c=>c.act===cSel&&perf(c));
-    return`<label style="margin-top:18px">Activité<select id="cSel">${N.map(n=>`<option ${n===cSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">${actOf(cSel).m==='min'?'Étages par minute':'Vitesse moyenne, km/h'}</p><svg class="chart" data-c="car"></svg>${L.some(c=>c.vm)?'<p class="soft small">Vitesse max, km/h</p><svg class="chart" data-c="cmax"></svg>':''}${L.slice(0,5).map(c=>`<div class="pick"><span>${fd(c.date)}<br><span class="soft small">${cTxt(c)}${c.vm?', max '+nf(c.vm)+' km/h':''}</span></span><b>${perf(c).t}</b></div>`).join('')}`})()}
+    return`<label style="margin-top:18px">Activité<select id="cSel">${N.map(n=>`<option ${n===cSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">${actOf(cSel).m==='min'?'Étages par minute':'Vitesse moyenne, km/h'}</p><svg class="chart" data-c="car"></svg>${L.some(c=>c.vm)?'<p class="soft small">Vitesse max, km/h</p><svg class="chart" data-c="cmax"></svg>':''}`})()}
+function kcalBox(){
+  const H=done(),C=car();if(!H.length&&!C.length)return'';
+  if(!kgAt(iso(new Date())))return'<h2>Calories estimées</h2><p>Note ton poids ci-dessus : le calcul en dépend.</p>';
+  const t={},add=(d,k,v)=>{if(v){const w=t[wkOf(d)]=t[wkOf(d)]||{l:0,c:0};w[k]+=v}};H.forEach(s=>add(s.date,'l',kcalLift(s)));C.forEach(c=>add(c.date,'c',kcalCar(c)));
+  const d=day(wkOf(iso(new Date()))),W=[];for(let i=0;i<8;i++){W.unshift(iso(d));d.setDate(d.getDate()-7)}
+  const T=w=>t[w]?t[w].l+t[w].c:0,R=v=>Math.round(v/10)*10,mx=Math.max(1,...W.map(T)),n=t[W[7]]||{l:0,c:0},no=C.filter(c=>!kcalCar(c)).length;
+  return`<h2>Calories estimées</h2><p>Cette semaine : <b id="kcW">${kc(n.l+n.c)}</b> en plus du repos, dont ${R(n.l)} en musculation et ${R(n.c)} en cardio.</p><p class="soft small">kcal par semaine, semaine du</p>${W.map(w=>`<div class="wk kc"><span>${day(w).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><div><i style="width:${T(w)/mx*100}%"></i></div><b>${R(T(w))}</b></div>`).join('')}${no?`<p class="soft small">${no} séance${no>1?'s':''} de cardio non comptée${no>1?'s':''} : distance manquante ou activité « Autre ».</p>`:''}
+  <details><summary>Comment c’est calculé</summary><div><p>(MET − 1) × poids en kg × heures. Le MET est l’intensité moyenne de l’activité ; on retire 1 pour ne pas compter ce que tu dépenses déjà au repos. Une machine de cardio qui compte aussi le repos affichera davantage.</p><p>MET du Compendium of Physical Activities 2024 : marche, course, natation et rameur selon la vitesse ; vélo 6,8, elliptique 5, escalier 9,3, musculation 3,5, sans tenir compte de la résistance ni des charges. La pente vient de l’équation de l’ACSM : elle surestime si tu te tiens aux barres.</p><p>Pour la musculation, la durée va du début à la fin de la séance, repos compris. Si elle est invraisemblable, l’app compte 3 minutes par série ; tu peux la corriger dans la séance.</p><p>Ce sont des moyennes de population : ta dépense réelle peut s’en écarter nettement. Sers-t’en pour comparer tes semaines, pas pour décider combien manger ; pour ça, regarde la tendance de ton poids.</p></div></details>`}
 function vHome(){
   if(pv==='cardio')return vCardio();
   const D=days(),nx=nextDay(),n=D.find(d=>d.id===pv)||nx;
@@ -271,7 +306,7 @@ function vHome(){
   const all=real(n),R=all.filter(q=>q.x),miss=all.filter(q=>!q.x).map(q=>q.from.name);const wk=new Date();wk.setDate(wk.getDate()-(wk.getDay()+6)%7);const c=done().filter(s=>s.date>=iso(wk)).length;
   const r=recap&&S.sessions[recap];let rc='';
   if(r){const o=r.entries.flatMap(oks),pr=r.entries.filter(e=>{const h=hist(e.name),m=h.find(q=>q.id===recap);return m&&h.length>1&&h.every(q=>q.id===recap||q.kg<m.kg)}).map(e=>e.name);
-    rc=`<h2>Séance enregistrée</h2><div class="nums"><div><div class="big">${Math.max(1,Math.round((r.end-r.start)/6e4))}</div><span>minutes</span></div><div><div class="big">${o.length}</div><span>séries</span></div><div><div class="big">${nf(o.reduce((a,s)=>a+s.kg*s.reps,0))}</div><span>kg × répétitions</span></div></div>${pr.length?`<p>Charge la plus haute enregistrée : ${pr.map(esc).join(', ')}.</p>`:''}`}
+    rc=`<h2>Séance enregistrée</h2><div class="nums"><div><div class="big">${Math.max(1,Math.round(r.min||(r.end-r.start)/6e4))}</div><span>minutes</span></div><div><div class="big">${o.length}</div><span>séries</span></div><div><div class="big">${nf(o.reduce((a,s)=>a+s.kg*s.reps,0))}</div><span>kg × répétitions</span></div></div>${kcalLift(r)?`<p>${kc(kcalLift(r))} en plus du repos (estimation).</p>`:''}${pr.length?`<p>Charge la plus haute enregistrée : ${pr.map(esc).join(', ')}.</p>`:''}`}
   return[tabs(n.id)+`<p>${n.id===nx.id?'Prochaine séance':'Aperçu. Prochaine séance prévue : '+esc(nx.name)}</p><h1>${esc(n.name)}</h1>${bar(R.map(()=>1))}<p>${R.length} exercices, ${R.reduce((a,q)=>a+q.x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
   rc+`<h2>Au menu</h2>${miss.length?`<p class="warn">Aucune alternative disponible pour ${miss.map(esc).join(', ')} : non inclus.</p>`:''}${R.map(({x,from})=>{const s=suggest(x);return`<div class="pick">${pic(x.name,'th')}<div><b>${esc(x.name)}</b><br><span class="soft">${x.sets} × ${x.min} à ${x.max}</span>${from?`<br><span class="soft small">À la place de ${esc(from.name)}</span>`:''}</div><b>${s.kg==null?'à trouver':nf(s.kg)+' kg'}</b></div>`}).join('')}`];
 }
@@ -292,11 +327,11 @@ function vSession(id){
     }
     h+='</section>';
   });
-  h+=`<h2>Ajouter un exercice</h2><label>Nom<input id="addName" autocomplete="off"></label><div class="row"><button data-act="addEx">Ajouter à cette séance</button></div><label>Date de la séance<input id="sDate" type="date" value="${esc(s.date)}"></label><p id="msg" role="alert"></p><div class="row"><button class="pri" data-act="finish">${past?'Fermer':'Terminer la séance'}</button><button class="del" data-act="drop" data-arm>${past?'Supprimer la séance':'Abandonner'}</button></div>`;
+  h+=`<h2>Ajouter un exercice</h2><label>Nom<input id="addName" autocomplete="off"></label><div class="row"><button data-act="addEx">Ajouter à cette séance</button></div><label>Date de la séance<input id="sDate" type="date" value="${esc(s.date)}"></label>${past?`<label>Durée (min)<input id="sMin" inputmode="numeric" autocomplete="off" value="${Math.round(liftMin(s).m)}"></label>`:''}<p id="msg" role="alert"></p><div class="row"><button class="pri" data-act="finish">${past?'Fermer':'Terminer la séance'}</button><button class="del" data-act="drop" data-arm>${past?'Supprimer la séance':'Abandonner'}</button></div>`;
   return[head,h];
 }
 const src=(s,e)=>S.days[s.dayId]?.ex.find(x=>e.src?x.id===e.src:slug(x.name)===slug(e.name));
-let kMsg='',cSel=null;
+let kMsg='',cSel=null,kEd=null,kE={};
 let cg='Pectoraux',ck='',cx=null,cOnly=false,cMsg='';
 function vCat(){
   const L=CAT.filter(c=>c.g===cg&&(!ck||c.k===ck)&&(!cOnly||!off(c.n))),D=days(),gs=[...new Set(CAT.map(c=>c.g))],TD=D.map(d=>[d,todo(d)]),inP=k=>TD.filter(q=>q[1].some(({x})=>slug(x.name)===k)).map(q=>q[0]);
@@ -323,10 +358,11 @@ function vEvo(){
   if(w.length)h+='<p class="soft small">Poids, kg</p><svg class="chart" data-c="kg"></svg>';
   if(M.some(m=>m.cm!=null))h+='<p class="soft small">Tour de taille, cm</p><svg class="chart" data-c="cm"></svg>';
   if(M.length)h+=`<details><summary>Toutes les mesures (${M.length})</summary><div>${M.slice().reverse().map(m=>`<div class="pick"><span>${fd(m.date)}<br><b>${[m.kg!=null&&nf(m.kg)+' kg',m.cm!=null&&nf(m.cm)+' cm'].filter(Boolean).join(', ')}</b></span><button class="del" data-act="mDel" data-id="${m.date}" data-arm>Supprimer</button></div>`).join('')}</div></details>`;
-  h+=wkBars()+'<h2>Force par exercice</h2>';
+  h+=wkBars()+kcalBox()+'<h2>Force par exercice</h2>';
   if(exSel){const q=hist(names[exSel]);h+=`<label>Exercice<select id="exSel">${Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${esc(k)}" ${k===exSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">Maximum estimé sur une répétition, kg (formule d’Epley : une estimation, pas une mesure)</p><svg class="chart" data-c="ex"></svg>${q.slice(0,5).map(x=>`<div class="pick"><span>${fd(x.date)}</span><b>${setTxt(x)}</b></div>`).join('')}`}
   else h+='<p>Les courbes apparaîtront après ta première séance terminée.</p>';
-  h+=`<h2>Séances passées</h2>${H.length?H.slice(0,60).map(s=>`<div class="pick"><span>${fd(s.date)}<br><b>${esc(s.name)}</b></span><button data-act="edit" data-id="${s.id}">Voir ou corriger</button></div>`).join(''):'<p>Aucune séance terminée.</p>'}`;
+  const past=H.map(s=>[s.date,`<div class="pick"><span>${fd(s.date)}<br><b>${esc(s.name)}</b>${kcalLift(s)?`<br><span class="soft small">${kc(kcalLift(s))}${liftMin(s).est?', durée supposée':''}</span>`:''}</span><button data-act="edit" data-id="${s.id}">Voir ou corriger</button></div>`]).concat(car().map(c=>[c.date,cRow(c)])).sort((a,b)=>a[0]<b[0]?1:a[0]>b[0]?-1:0);
+  h+=`<h2>Séances passées</h2>${past.length?past.slice(0,80).map(q=>q[1]).join(''):'<p>Aucune séance terminée.</p>'}`;
   if(dl&&H.length)h+='<div class="row"><button data-act="csv">Exporter les séances (CSV)</button></div>';
   h+=vBak();
   const lw=w.slice(-1)[0];
@@ -370,7 +406,7 @@ function tick(){
 setInterval(tick,300);
 
 /* Actions */
-const cur=()=>tab()==='sea'?active():edit;
+const cur=()=>kEd?null:tab()==='sea'?active():edit;
 const msg=t=>{const m=$('#msg');if(m){m.textContent=t;m.scrollIntoView({block:'center'})}};
 const swapDays=(a,b)=>{const x=S.days[a],y=S.days[b],o=x.order;x.order=y.order;y.order=o;put('days',a,x);put('days',b,y)};
 document.addEventListener('click',ev=>{
@@ -412,10 +448,14 @@ document.addEventListener('click',ev=>{
     mSave(){const k=num($('#mKg').value),c=num($('#mCm').value);if(!k&&!c)return msg('Indique un poids ou un tour de taille.');const d=$('#mDate').value||iso(new Date()),o={...S.measures[d]};if(k)o.kg=k;if(c)o.cm=c;for(const k of['mKg','mCm','mDate'])delete draft[k];saveDraft();put('measures',d,o);render()},
     mDel(){del('measures',b.dataset.id);render()},
     carAdd(){const q=carRead();if(q.err){$(q.f).classList.add('bad');return msg(q.err)}
-      const o=q.o,P=perf(o),l=car().find(c=>c.act===o.act&&perf(c));o.date=$('#kDate').value||iso(new Date());
+      const o=q.o;if(kEd){o.date=$('#kDate').value||S.cardio[kEd].date;const k=kEd;kEd=null;kMsg='Séance corrigée.';put('cardio',k,o);render();return scrollTo(0,0)}
+      const P=perf(o),l=car().find(c=>c.act===o.act&&perf(c));o.date=$('#kDate').value||iso(new Date());
       kMsg=`Enregistré : ${o.act}, ${cTxt(o)}${P?', '+P.t:''}${o.vm?', max '+nf(o.vm)+' km/h':''}.`+(P&&l?` Fois précédente (${fd(l.date)}) : ${cTxt(l)}, ${perf(l).t}.`:'');
       for(const f of['kMin','kSec','kKm','kX','kMax','kDate'])delete draft[f];saveDraft();put('cardio',o.date+'-'+uid(),o);render()},
-    carDel(){del('cardio',b.dataset.id);render()},
+    carEdit(){const c=S.cardio[b.dataset.id],a=actOf(c.act),t=Math.round(c.min*60),z=v=>v==null?'':String(v).replace('.',',');kEd=b.dataset.id;
+      kE={kAct:ACT.indexOf(a),kMin:Math.floor(t/60),kSec:t%60||'',kKm:z(a.u==='étages'?c.q:a.u==='m'&&c.km?Math.round(c.km*1000):c.km),kMax:z(c.vm),kX:z(c.x),kDate:c.date};kMsg='';render();scrollTo(0,0)},
+    carBack(){kEd=null;render();scrollTo(0,0)},
+    carDel(){kEd=null;kMsg='Séance supprimée.';del('cardio',b.dataset.id);render();scrollTo(0,0)},
     csv(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',R=[['date','séance','exercice','série','kg','répétitions','réserve']];done().reverse().forEach(z=>z.entries.forEach(y=>y.sets.forEach((x,n)=>x.ok&&R.push([z.date,z.name,y.name,n+1,String(x.kg).replace('.',','),x.reps,y.rir]))));dl.save({filename:'seances-'+iso(new Date())+'.csv',data:'\ufeff'+R.map(r=>r.map(q).join(';')).join('\r\n')}).catch(()=>{})},
     bakOut(){give('muscu-'+iso(new Date())+'.json',JSON.stringify({app:'muscu',v:1,at:Date.now(),S}),'application/json').then(()=>{bak=Date.now();try{localStorage.setItem('muscu.bak',bak)}catch(e){}render()}).catch(()=>{})},
     bakGo(){if(!inc)return;S={days:inc.S.days,sessions:inc.S.sessions,measures:inc.S.measures,prefs:inc.S.prefs,cardio:inc.S.cardio};inc=null;edit=null;recap=null;keep();render();$('#bakMsg').textContent=lsOk?'Sauvegarde restaurée.':'Restaurée à l’écran, mais pas enregistrée.'},
@@ -433,12 +473,13 @@ function setKg(e,j,v,all){const old=e.sets[j].kg;e.sets.forEach((x,n)=>{if(n===j
 const saveDraft=()=>{try{localStorage.setItem('muscu.draft',JSON.stringify(draft))}catch(e){}};
 document.addEventListener('input',ev=>{
   const t=ev.target,d=t.dataset;t.classList.remove('bad');
-  if('draft'in d){draft[t.id]=t.value;saveDraft();if(t.id==='kAct'){kMsg='';t.blur();render()}if(/^k(Act|Min|Sec|Km|X|Max)$/.test(t.id))carLive();return}
+  if('draft'in d){if(kEd)kE[t.id]=t.value;else{draft[t.id]=t.value;saveDraft()}if(t.id==='kAct'){kMsg='';t.blur();render()}if(/^k(Act|Min|Sec|Km|X|Max|Date)$/.test(t.id))carLive();return}
   if(t.id==='cSel'){cSel=t.value;t.blur();render();return}
   if(t.id==='kGoal'){const v=num(t.value);if(v&&v<=2000)put('prefs','cardio',{...S.prefs.cardio,goal:Math.round(v)});return}
   if(t.id==='exSel'){exSel=t.value;t.blur();render();return}
   if(t.id==='cg'||t.id==='ck'||t.id==='cOnly'){if(t.id==='cg')cg=t.value;else if(t.id==='ck')ck=t.value;else cOnly=t.checked;cx=null;t.blur();render();return}
   if(t.id==='swapKeep'){swapKeep=t.checked;return}
+  if(t.id==='sMin'){const v=num(t.value),id=cur(),s=S.sessions[id];if(v&&v<=600){s.min=Math.round(v);put('sessions',id,s)}return}
   if(t.id==='sDate'){if(t.value){const id=cur(),s=S.sessions[id];s.date=t.value;put('sessions',id,s)}return}
   if(d.f){const id=cur(),s=S.sessions[id],e=s.entries[open],v=num(t.value);if(d.f==='kg')setKg(e,+d.j,v);else e.sets[d.j].reps=v==null?null:Math.round(v);if(v==null&&e.sets[d.j].ok){e.sets[d.j].ok=false;t.closest('.set').querySelector('.tick').setAttribute('aria-pressed','false')}put('sessions',id,s);return}
   if(d.p){
@@ -452,7 +493,7 @@ document.addEventListener('change',ev=>{const t=ev.target,b=t.closest('[data-day
   const o=S.days[b.dataset.day],x=o.ex[b.dataset.x];if(x.min>x.max){if(t.dataset.p==='min')x.max=x.min;else x.min=x.max;for(const k of['min','max'])$(`#${k}-${x.id}`).value=x[k];t.closest('details').querySelector('summary').textContent=exSum(x);put('days',b.dataset.day,o)}});
 document.addEventListener('focusin',e=>{if(e.target.dataset.f)e.target.select()});
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k){if(e.target.open)openEx=k;else if(openEx===k)openEx=null}},true);
-addEventListener('hashchange',()=>{edit=null;recap=null;open=0;swap=false;cx=null;render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{edit=null;kEd=null;recap=null;open=0;swap=false;cx=null;render();scrollTo(0,0)});
 render();tick();pics();boot();
 }
 </script></body></html>
