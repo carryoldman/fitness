@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Carnet de muscu</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Muscu"><meta name="theme-color" content="#173fae">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+@font-face{font-family:'Barlow';font-weight:400 500;font-display:swap;src:url(b400.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(b600.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:600 700;font-display:swap;src:url(c700.woff2) format('woff2')}
+:root{color-scheme:light;--yel:#ffd12e;--bg:#fff;--ink:#11162b;--soft:#51597a;--line:#d5d9e6;--field:#f1f3f8;--blue:#173fae;--link:#173fae;--red:#c8202c;--ok:#14713f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1430;--ink:#f1f3fb;--soft:#b3bbd9;--line:#33406f;--field:#1a2348;--blue:#1b46bd;--link:#9db7ff;--red:#ff8088;--ok:#1f8a50}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding:72px 0 160px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:40px}h2{font-size:28px;margin:32px 0 12px}h3{font-size:23px}
+p{margin:8px 0}.soft{color:var(--soft)}small,.small{font-size:14px}
+.wrap{max-width:720px;margin:auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+header{background:var(--blue);color:#fff;padding-top:max(16px,env(safe-area-inset-top));overflow:hidden}
+header .wrap{padding-bottom:20px}
+#sync{font-size:14px;min-height:21px;margin:0 0 14px;color:#dfe7ff}
+header p{color:#e6ecff}
+header svg{display:block;width:100%;height:auto;margin:14px 0 6px}
+main.wrap{padding-top:4px;padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button.go{background:var(--yel);border-color:var(--yel);color:#11162b;width:100%;min-height:54px;font-size:18px}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button.del{color:var(--red)}button.arm{background:#c8202c;border-color:#c8202c;color:#fff}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px;box-shadow:0 0 0 2px #11162b}
+input,select{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--field);padding:8px 10px}
+input.bad{border:2px solid var(--red)}
+label{display:block;font-size:14px;color:var(--soft);font-weight:500}label>input,label>select{color:var(--ink);margin-top:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0;align-items:end}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.exo{border-bottom:1px solid var(--line);padding:6px 0}
+.exo>button{width:100%;border:0;background:none;text-align:left;padding:10px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.exo.open{padding-bottom:18px}
+.cnt{flex:none;font-weight:600;color:var(--soft)}.cnt.full{background:var(--ok);color:#fff;border-radius:20px;padding:2px 10px}
+.why{background:var(--field);border-radius:8px;padding:10px 12px;margin:4px 0 10px}
+.set{display:grid;grid-template-columns:18px 44px minmax(56px,1fr) 44px minmax(50px,.8fr) 52px;gap:6px;align-items:center;margin:8px 0}
+.set input{text-align:center;font-weight:600;font-size:18px;padding:6px 2px}.set button{padding:0;font-size:20px}
+.set.head{font-size:14px;color:var(--soft);margin:0}.set.head span{text-align:center}
+.set .tick[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}.nums .big{font-size:36px}.nums span{display:block;font-size:14px;color:var(--soft)}
+.chart{width:100%;height:200px;display:block;margin-top:8px}.chart text{font-size:13px;fill:var(--soft)}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:13px 0;font-weight:600}
+details>div{padding-bottom:16px}
+a{color:var(--link)}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav a{padding:16px 4px;text-align:center;text-decoration:none;color:var(--soft);font-weight:600;border-top:4px solid transparent}
+nav a[aria-current]{color:var(--ink);border-color:var(--yel)}
+#rest{position:fixed;inset:auto 0 calc(62px + env(safe-area-inset-bottom));background:var(--yel);color:#11162b;z-index:4}
+#rest[hidden]{display:none}#rest .wrap{display:flex;align-items:center;gap:10px;padding-block:8px}
+#rest .big{font-size:32px;flex:1;font-variant-numeric:tabular-nums}#rest button{background:none;border-color:#11162b}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pic{display:block;width:100%;max-width:480px;aspect-ratio:56/26;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin:0 auto 10px}
+.th{flex:none;width:60px;height:60px;object-fit:cover;object-position:left;background:#fff;border:1px solid var(--line);border-radius:8px}
+.pick>.th+div,.exo>button>h3{flex:1}
+.alts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.alts button{padding:8px}.alts .pic{border:0;margin-bottom:4px}
+</style></head><body>
+<header><div class="wrap"><p id="sync" role="status">Chargement…</p><div id="top"></div></div></header>
+<main class="wrap" id="main"></main>
+<div id="rest" hidden><div class="wrap"><span class="big" id="restT"></span><button data-act="restAdd">+30 s</button><button data-act="restEnd">Passer</button></div></div>
+<nav aria-label="Sections"><div><a href="#seance">Séance</a><a href="#evolution">Évolution</a><a href="#programme">Programme</a></div></nav>
+<div id="say" aria-live="polite"></div>
+<script>
+{
+const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const clone=o=>JSON.parse(JSON.stringify(o)), pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const day=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,b-1,c)};
+const fd=s=>day(s).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
+const nf=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:1});
+const num=v=>{v=String(v).trim().replace(',','.');return v===''||!isFinite(v)||+v<0?null:+v};
+const slug=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+/* Stockage : écrit d'abord sur l'appareil, puis envoie en ligne. */
+const COLS=['days','sessions','measures'], KEY='muscu.v1';
+let S={days:{},sessions:{},measures:{}}, dirty={}, rev=0, lsOk=true, db=null, dl=null;
+const loaded={}, net={state:'load'};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o){S={...S,...o.S};dirty=o.dirty||{};rev=o.rev||0}}catch(e){lsOk=false}
+if(!Object.keys(S.days).length&&!Object.keys(S.sessions).length)S.days={"a": {"u": 1, "order": 0, "name": "Séance A", "note": "Échauffement : 5 minutes faciles, puis 2 séries légères avant les deux premiers exercices.", "ex": [{"id": "a1", "name": "Barbell Squat", "sets": 3, "min": 6, "max": 8, "inc": 5, "rest": 150, "note": "Note le poids total, barre comprise.", "alt": "Leg Press, Hack Squat"}, {"id": "a2", "name": "Barbell Bench Press", "sets": 3, "min": 6, "max": 8, "inc": 2.5, "rest": 150, "note": "Note le poids total, barre comprise.", "alt": "Dumbbell Bench Press, Machine Chest Press"}, {"id": "a3", "name": "Seated Cable Row", "sets": 3, "min": 8, "max": 10, "inc": 2.5, "rest": 120, "note": "", "alt": "Dumbbell Row, Machine Row"}, {"id": "a4", "name": "Leg Curl", "sets": 2, "min": 10, "max": 12, "inc": 2.5, "rest": 90, "note": "", "alt": ""}, {"id": "a5", "name": "Dumbbell Lateral Raise", "sets": 2, "min": 12, "max": 15, "inc": 1, "rest": 60, "note": "Note la charge d’un seul haltère.", "alt": "Cable Lateral Raise"}, {"id": "a6", "name": "Cable Crunch", "sets": 2, "min": 10, "max": 15, "inc": 2.5, "rest": 60, "note": "", "alt": "Machine Crunch"}]}, "b": {"u": 1, "order": 1, "name": "Séance B", "note": "Échauffement : 5 minutes faciles, puis 2 séries légères avant les deux premiers exercices.", "ex": [{"id": "b1", "name": "Romanian Deadlift", "sets": 3, "min": 8, "max": 10, "inc": 5, "rest": 150, "note": "Note le poids total, barre comprise.", "alt": "Dumbbell Romanian Deadlift"}, {"id": "b2", "name": "Dumbbell Shoulder Press", "sets": 3, "min": 8, "max": 10, "inc": 2, "rest": 120, "note": "Note la charge d’un seul haltère.", "alt": "Machine Shoulder Press"}, {"id": "b3", "name": "Lat Pulldown", "sets": 3, "min": 8, "max": 10, "inc": 2.5, "rest": 120, "note": "", "alt": "Assisted Pull-Up"}, {"id": "b4", "name": "Leg Press", "sets": 3, "min": 10, "max": 12, "inc": 5, "rest": 120, "note": "", "alt": "Dumbbell Lunge"}, {"id": "b5", "name": "Dumbbell Curl", "sets": 2, "min": 10, "max": 12, "inc": 1, "rest": 60, "note": "Note la charge d’un seul haltère.", "alt": "Cable Curl"}, {"id": "b6", "name": "Triceps Pushdown", "sets": 2, "min": 10, "max": 12, "inc": 2.5, "rest": 60, "note": "", "alt": ""}]}, "c": {"u": 1, "order": 2, "name": "Séance C", "note": "Échauffement : 5 minutes faciles, puis 2 séries légères avant les deux premiers exercices.", "ex": [{"id": "c1", "name": "Hack Squat", "sets": 3, "min": 8, "max": 10, "inc": 5, "rest": 150, "note": "", "alt": "Goblet Squat, Leg Press"}, {"id": "c2", "name": "Incline Dumbbell Press", "sets": 4, "min": 8, "max": 10, "inc": 2, "rest": 120, "note": "Note la charge d’un seul haltère.", "alt": "Machine Incline Press"}, {"id": "c3", "name": "Dumbbell Row", "sets": 3, "min": 8, "max": 10, "inc": 2, "rest": 90, "note": "Note la charge d’un seul haltère. Une série = les deux côtés.", "alt": "Machine Row"}, {"id": "c4", "name": "Hip Thrust", "sets": 3, "min": 8, "max": 10, "inc": 5, "rest": 120, "note": "Note le poids total, barre comprise.", "alt": "Machine Hip Thrust"}, {"id": "c5", "name": "Leg Curl", "sets": 2, "min": 10, "max": 12, "inc": 2.5, "rest": 90, "note": "", "alt": ""}, {"id": "c6", "name": "Machine Calf Raise", "sets": 2, "min": 10, "max": 15, "inc": 5, "rest": 60, "note": "", "alt": ""}]}};
+function keep(){try{localStorage.setItem(KEY,JSON.stringify({S,dirty,rev}));lsOk=true}catch(e){lsOk=false}status()}
+function put(c,id,d){d.u=Math.max(Date.now(),(d.u||0)+1);S[c][id]=d;keep()}
+function del(c,id){delete S[c][id];keep()}
+function status(){const t=lsOk?'Enregistré sur ce téléphone':'Non enregistré : stockage plein ou bloqué par le navigateur';if($('#sync').textContent!==t)$('#sync').textContent=t}
+let stale=false;
+const typing=()=>/^(INPUT|SELECT)$/.test(document.activeElement?.tagName||'');
+function refresh(){if(typing())stale=true;else render()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(stale&&!typing()){stale=false;render()}},250));
+/* Sauvegarde : fichier remis à l'utilisateur, relu par « Restaurer » */
+let bak=0;try{bak=+localStorage.getItem('muscu.bak')||0}catch(e){}
+async function give(name,data,type){
+  const f=new File([data],name,{type});
+  if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f]});
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+}
+const isO=o=>o&&typeof o==='object'&&!Array.isArray(o),fin=v=>typeof v==='number'&&isFinite(v),opt=v=>v==null||fin(v),str=v=>typeof v==='string',ID=/^[\w-]{1,60}$/,DAY=/^\d{4}-\d\d-\d\d$/;
+function valid(o){
+  if(!isO(o)||o.app!=='muscu'||!COLS.every(c=>isO(o.S&&o.S[c])&&Object.keys(o.S[c]).every(k=>ID.test(k)&&isO(o.S[c][k]))))return false;
+  const tg=t=>isO(t)&&['sets','min','max','inc','rest'].every(k=>fin(t[k]));
+  return Object.values(o.S.days).every(d=>str(d.name)&&fin(d.order)&&Array.isArray(d.ex)&&d.ex.every(x=>tg(x)&&str(x.name)&&ID.test(x.id)))
+    &&Object.values(o.S.sessions).every(q=>str(q.name)&&DAY.test(q.date)&&fin(q.start)&&/^(active|done)$/.test(q.status)&&Array.isArray(q.entries)&&q.entries.every(e=>isO(e)&&str(e.name)&&str(e.alt)&&tg(e.t)&&Array.isArray(e.sets)&&e.sets.every(z=>isO(z)&&opt(z.kg)&&opt(z.reps)&&(!z.ok||fin(z.kg)&&fin(z.reps)))))
+    &&Object.entries(o.S.measures).every(([k,m])=>DAY.test(k)&&opt(m.kg)&&opt(m.cm));
+}
+let inc=null;
+document.addEventListener('change',async ev=>{const t=ev.target;if(t.id!=='bakIn'||!t.files[0])return;let o=null;try{o=JSON.parse(await t.files[0].text())}catch(e){}
+  t.value='';if(!valid(o)){$('#bakMsg').textContent='Ce fichier n’est pas une sauvegarde valide. Rien n’a changé.';return}
+  inc=o;$('#bakMsg').textContent=`Sauvegarde du ${new Date(o.at).toLocaleDateString('fr-FR')} : ${Object.keys(o.S.sessions).length} séances, ${Object.keys(o.S.measures).length} mesures. Elle remplacera ce qui est sur ce téléphone.`;$('#bakGo').hidden=false});
+async function boot(){net.state='ok';dl={save:o=>give(o.filename,o.data,'text/csv')};refresh();
+  try{navigator.storage?.persist?.()}catch(e){}
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+function vBak(){const n=done().length,old=n&&(Date.now()-bak)/864e5>14;
+  return`<h2>Sauvegarde</h2><p>Tes données sont uniquement sur ce téléphone. Exporte une sauvegarde de temps en temps et garde-la dans Fichiers ou envoie-la-toi.</p><p class="${old?'':'soft'}">${bak?'Dernier export : '+new Date(bak).toLocaleDateString('fr-FR'):'Aucun export pour l’instant'}.${old?' <b>Pense à en faire un.</b>':''}</p><div class="row"><button class="pri" data-act="bakOut">Exporter une sauvegarde</button></div><label>Restaurer une sauvegarde<input id="bakIn" type="file" accept=".json,application/json"></label><p id="bakMsg" role="alert"></p><div class="row"><button id="bakGo" class="del" data-act="bakGo" hidden>Remplacer mes données</button></div>`}
+
+/* Règles de progression */
+const days=()=>Object.entries(S.days).map(([id,d])=>({id,...d})).sort((a,b)=>a.order-b.order);
+const done=()=>Object.entries(S.sessions).filter(([,s])=>s.status==='done').map(([id,s])=>({id,...s})).sort((a,b)=>a.date===b.date?b.start-a.start:a.date<b.date?1:-1);
+const active=()=>Object.entries(S.sessions).filter(([,s])=>s.status==='active').sort((a,b)=>b[1].start-a[1].start)[0]?.[0];
+const oks=e=>e.sets.filter(s=>s.ok);
+function hist(name){
+  const k=slug(name),out=[];
+  for(const s of done())for(const e of s.entries){const o=oks(e);if(slug(e.name)===k&&o.length)out.push({id:s.id,date:s.date,sets:o,kg:Math.max(...o.map(x=>x.kg)),rir:e.rir})}
+  return out;
+}
+const setTxt=h=>h.sets.map(s=>nf(s.kg)+' × '+s.reps).join(', ');
+function suggest(x){
+  const h=hist(x.name),l=h[0];
+  if(!l)return{kg:null,reps:()=>x.min,why:`Première fois : choisis une charge qui te laisse 2 à 3 répétitions en réserve à ${x.min} répétitions.`};
+  const past='Dernière fois ('+fd(l.date)+') : '+setTxt(l)+'. ',inc=x.inc||0,low=q=>q.sets.some(s=>s.reps<x.min);
+  const top=l.sets.filter(s=>s.kg===l.kg&&s.reps>=x.max).length>=x.sets;
+  if(top&&l.rir!==0&&inc)return{kg:l.kg+inc,reps:()=>x.min,why:past+`Haut de la fourchette atteint : ajoute ${nf(inc)} kg.`};
+  if(top)return{kg:l.kg,reps:()=>x.max,why:past+'Haut de la fourchette atteint, sans réserve : confirme la même charge.'};
+  if(low(l)&&h[1]&&low(h[1])&&h[1].kg<=l.kg&&l.kg>0&&inc){
+    let k=Math.round(l.kg*.9/inc)*inc;if(k>=l.kg)k=l.kg-inc;
+    return{kg:Math.max(0,k),reps:()=>x.min,why:past+'Deux séances sous la fourchette : baisse d’environ 10 % et repars.'};
+  }
+  return{kg:l.kg,reps:i=>Math.max(x.min,Math.min(x.max,(l.sets[i]||l.sets.slice(-1)[0]).reps+1)),why:past+'Même charge, vise une répétition de plus.'};
+}
+function entry(x){const s=suggest(x);return{name:x.name,note:x.note||'',alt:x.alt||'',t:{sets:x.sets,min:x.min,max:x.max,inc:x.inc,rest:x.rest},why:s.why,rir:null,sets:Array.from({length:x.sets},(_,i)=>({kg:s.kg,reps:s.reps(i),ok:false}))}}
+function nextDay(){const D=days(),l=done().find(s=>D.some(d=>d.id===s.dayId));return l?D[(D.findIndex(d=>d.id===l.dayId)+1)%D.length]:D[0]}
+
+/* Barre : un disque par exercice */
+const PL=['#e23b43','#4f86ff','#ffd12e','#35b06b','#fff'];
+function bar(list){
+  const n=Math.max(1,list.length),w=Math.min(26,110/n);let g='';
+  list.forEach((f,i)=>{const h=118-i*(60/n);for(const s of[-1,1]){const x=180+s*(52+i*(w+2))-(s<0?w:0),y=66-h/2;
+    g+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${f?PL[i%5]:'none'}" stroke="${f?'none':'#9db4f5'}" stroke-width="1.5" ${f?'':'stroke-dasharray="4 4"'}/>`+(f?`<rect x="${x}" y="${y}" width="${w*.3}" height="${h}" rx="3" fill="#fff" opacity=".28"/>`:'')}});
+  return`<svg viewBox="0 0 360 132" role="img" aria-label="${list.filter(Boolean).length} exercices terminés sur ${list.length}"><rect x="0" y="62" width="360" height="8" rx="4" fill="#cbd3e6"/><rect x="0" y="62" width="360" height="3" rx="1.5" fill="#fff"/><rect x="42" y="57" width="6" height="18" rx="2" fill="#aeb9d6" opacity="0"/>${[128,226].map(x=>`<rect x="${x}" y="54" width="6" height="24" rx="2" fill="#aeb9d6"/>`).join('')}${g}</svg>`;
+}
+
+/* Schémas : chargés en une fois, pour rester visibles si le réseau coupe */
+let IMG={},imgBusy=false;
+async function pics(){if(imgBusy||Object.keys(IMG).length)return;imgBusy=true;try{const q=await fetch('schemas.json');if(q.ok){IMG=await q.json();refresh()}}catch(e){}imgBusy=false}
+addEventListener('online',pics);
+const pic=(n,c)=>{const u=IMG[slug(n)];return u?`<img class="${c}" src="${esc(u)}" alt="${c==='th'?'':'Schéma : '+esc(n)}">`:''};
+
+/* Vues */
+let open=0,edit=null,recap=null,exSel=null,openEx=null,swap=false;
+let draft={};try{draft=JSON.parse(localStorage.getItem('muscu.draft')||'{}')}catch(e){}
+const tab=()=>({'#evolution':'evo','#programme':'prog'})[location.hash]||'sea';
+function render(){
+  const t=tab();document.querySelectorAll('nav a').forEach((a,i)=>i===['sea','evo','prog'].indexOf(t)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(edit&&!S.sessions[edit])edit=null;
+  const id=t==='sea'?active():t==='evo'?edit:null;
+  const[a,b]=id?vSession(id):t==='sea'?vHome():t==='evo'?vEvo():vProg();
+  $('#top').innerHTML=a;$('#main').innerHTML=b;status();charts();
+}
+function vHome(){
+  const D=days(),n=nextDay();
+  if(!n)return[`<h1>Carnet de muscu</h1>${bar([0,0,0,0])}`,net.state==='load'?'<p>Chargement du programme…</p>':net.state==='off'?'<p>Le programme n’a pas pu être chargé. Vérifie le réseau ; la page réessaie toute seule.</p>':'<h2>Aucune séance au programme</h2><p>Crée ta première séance dans l’onglet <a href="#programme">Programme</a>.</p>'];
+  const wk=new Date();wk.setDate(wk.getDate()-(wk.getDay()+6)%7);const c=done().filter(s=>s.date>=iso(wk)).length;
+  const r=recap&&S.sessions[recap];let rc='';
+  if(r){const o=r.entries.flatMap(oks),pr=r.entries.filter(e=>{const h=hist(e.name),m=h.find(q=>q.id===recap);return m&&h.length>1&&h.every(q=>q.id===recap||q.kg<m.kg)}).map(e=>e.name);
+    rc=`<h2>Séance enregistrée</h2><div class="nums"><div><div class="big">${Math.max(1,Math.round((r.end-r.start)/6e4))}</div><span>minutes</span></div><div><div class="big">${o.length}</div><span>séries</span></div><div><div class="big">${nf(o.reduce((a,s)=>a+s.kg*s.reps,0))}</div><span>kg × répétitions</span></div></div>${pr.length?`<p>Charge la plus haute enregistrée : ${pr.map(esc).join(', ')}.</p>`:''}`}
+  return[`<p>Prochaine séance</p><h1>${esc(n.name)}</h1>${bar(n.ex.map(()=>1))}<p>${n.ex.length} exercices, ${n.ex.reduce((a,x)=>a+x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
+  rc+`<h2>Au menu</h2>${n.ex.map(x=>{const s=suggest(x);return`<div class="pick">${pic(x.name,'th')}<div><b>${esc(x.name)}</b><br><span class="soft">${x.sets} × ${x.min} à ${x.max}</span></div><b>${s.kg==null?'à trouver':nf(s.kg)+' kg'}</b></div>`}).join('')}`+
+  (D.length>1?`<h2>Faire une autre séance</h2>${D.filter(d=>d.id!==n.id).map(d=>`<div class="pick"><b>${esc(d.name)}</b><button data-act="start" data-id="${d.id}">Commencer</button></div>`).join('')}`:'')];
+}
+function vSession(id){
+  const s=S.sessions[id],past=s.status==='done',f=e=>e.sets.length&&e.sets.every(x=>x.ok);
+  const head=`<h1>${esc(s.name)}</h1>${bar(s.entries.map(f))}<p>${s.entries.flatMap(oks).length} séries validées sur ${s.entries.flatMap(e=>e.sets).length}</p>`;
+  let h=s.dayNote?`<p class="soft">${esc(s.dayNote)}</p>`:'';
+  s.entries.forEach((e,i)=>{
+    const o=i===open,k=oks(e).length;
+    h+=`<section class="exo ${o?'open':''}"><button data-act="open" data-i="${i}" aria-expanded="${o}">${o?'':pic(e.name,'th')}<h3>${esc(e.name)}</h3><span class="cnt ${f(e)?'full':''}">${k}/${e.sets.length}</span></button>`;
+    if(o){
+      h+=pic(e.name,'pic')+`<p class="why"><b>${e.t.sets} × ${e.t.min} à ${e.t.max}</b>, repos ${e.t.rest} s. ${past?'':esc(e.why)}${e.note?'<br>'+esc(e.note):''}</p><div class="set head"><span></span><span></span><span>kg</span><span></span><span>répét.</span><span>fait</span></div>`;
+      e.sets.forEach((x,j)=>{h+=`<div class="set"><span>${j+1}</span><button data-act="kg" data-j="${j}" data-d="-1" aria-label="Moins de poids, série ${j+1}">−</button><input id="kg-${i}-${j}" data-f="kg" data-j="${j}" inputmode="decimal" autocomplete="off" aria-label="Poids en kg, série ${j+1}" value="${x.kg==null?'':esc(String(x.kg).replace('.',','))}"><button data-act="kg" data-j="${j}" data-d="1" aria-label="Plus de poids, série ${j+1}">+</button><input id="re-${i}-${j}" data-f="reps" data-j="${j}" inputmode="numeric" autocomplete="off" aria-label="Répétitions, série ${j+1}" value="${x.reps??''}"><button class="tick" data-act="tick" data-j="${j}" aria-pressed="${x.ok}" aria-label="Série ${j+1} faite">✓</button></div>`});
+      if(k)h+=`<p class="small">À la dernière série, combien de répétitions restaient possibles ?</p><div class="seg">${[0,1,2,3].map(r=>`<button data-act="rir" data-r="${r}" aria-pressed="${e.rir===r}">${r===3?'3 ou +':r}</button>`).join('')}</div>`;
+      h+=`<div class="row"><button data-act="addSet">Ajouter une série</button>${e.sets.length>1&&!e.sets.slice(-1)[0].ok?'<button data-act="rmSet">Retirer une série</button>':''}${k?'':'<button data-act="swap">Remplacer</button>'}</div>`;
+      if(swap&&!k)h+=`<div class="alts">${e.alt.split(',').map(a=>a.trim()).filter(Boolean).map(a=>`<button data-act="swapTo" data-n="${esc(a)}">${pic(a,'pic')}${esc(a)}</button>`).join('')}</div><label>Autre exercice<input id="swapName" autocomplete="off"></label><div class="row"><button data-act="swapTo">Utiliser cet exercice</button></div>`;
+    }
+    h+='</section>';
+  });
+  h+=`<h2>Ajouter un exercice</h2><label>Nom<input id="addName" autocomplete="off"></label><div class="row"><button data-act="addEx">Ajouter à cette séance</button></div><label>Date de la séance<input id="sDate" type="date" value="${esc(s.date)}"></label><p id="msg" role="alert"></p><div class="row"><button class="pri" data-act="finish">${past?'Fermer':'Terminer la séance'}</button><button class="del" data-act="drop" data-arm>${past?'Supprimer la séance':'Abandonner'}</button></div>`;
+  return[head,h];
+}
+const e1=s=>s.reps===1?s.kg:s.kg*(1+s.reps/30);
+function vEvo(){
+  const H=done(),M=Object.entries(S.measures).map(([id,m])=>({date:id,...m})).sort((a,b)=>a.date<b.date?-1:1);
+  const names={};H.forEach(s=>s.entries.forEach(e=>{if(oks(e).length)names[slug(e.name)]=names[slug(e.name)]||e.name}));
+  if(!names[exSel])exSel=Object.keys(names)[0]??null;
+  const w=M.filter(m=>m.kg!=null),lim=new Date();lim.setDate(lim.getDate()-28);const r=w.filter(m=>m.date>=iso(lim));let tr='';
+  if(r.length>2){const x=r.map(m=>day(m.date)/6048e5),y=r.map(m=>m.kg),mx=x.reduce((a,b)=>a+b)/x.length,my=y.reduce((a,b)=>a+b)/y.length,v=x.reduce((a,q)=>a+(q-mx)**2,0);
+    if((x.slice(-1)[0]-x[0])>=1){const b=x.reduce((a,q,i)=>a+(q-mx)*(y[i]-my),0)/v;tr=`<p>Tendance sur 4 semaines : <b>${b>0?'+':''}${nf(b)} kg par semaine</b>.</p>`}}
+  const l30=new Date();l30.setDate(l30.getDate()-30);
+  let h=`<h2>Poids et tour de taille</h2><div class="g3"><label>Poids (kg)<input id="mKg" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mKg)}"></label><label>Tour (cm)<input id="mCm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.mCm)}"></label><button class="pri" data-act="mSave">Enregistrer</button></div><label>Date, si ce n’est pas aujourd’hui<input id="mDate" data-draft type="date" value="${esc(draft.mDate)}"></label><p id="msg" role="alert"></p>${tr}`;
+  if(w.length)h+='<p class="soft small">Poids, kg</p><svg class="chart" data-c="kg"></svg>';
+  if(M.some(m=>m.cm!=null))h+='<p class="soft small">Tour de taille, cm</p><svg class="chart" data-c="cm"></svg>';
+  if(M.length)h+=`<details><summary>Toutes les mesures (${M.length})</summary><div>${M.slice().reverse().map(m=>`<div class="pick"><span>${fd(m.date)}<br><b>${[m.kg!=null&&nf(m.kg)+' kg',m.cm!=null&&nf(m.cm)+' cm'].filter(Boolean).join(', ')}</b></span><button class="del" data-act="mDel" data-id="${m.date}" data-arm>Supprimer</button></div>`).join('')}</div></details>`;
+  h+='<h2>Force par exercice</h2>';
+  if(exSel){const q=hist(names[exSel]);h+=`<label>Exercice<select id="exSel">${Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${esc(k)}" ${k===exSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">Maximum estimé sur une répétition, kg (formule d’Epley : une estimation, pas une mesure)</p><svg class="chart" data-c="ex"></svg>${q.slice(0,5).map(x=>`<div class="pick"><span>${fd(x.date)}</span><b>${setTxt(x)}</b></div>`).join('')}`}
+  else h+='<p>Les courbes apparaîtront après ta première séance terminée.</p>';
+  h+=`<h2>Séances passées</h2>${H.length?H.slice(0,60).map(s=>`<div class="pick"><span>${fd(s.date)}<br><b>${esc(s.name)}</b></span><button data-act="edit" data-id="${s.id}">Voir ou corriger</button></div>`).join(''):'<p>Aucune séance terminée.</p>'}`;
+  if(dl&&H.length)h+='<div class="row"><button data-act="csv">Exporter les séances (CSV)</button></div>';
+  h+=vBak();
+  const lw=w.slice(-1)[0];
+  return[`<h1>Évolution</h1><div class="nums" style="--soft:#dfe7ff"><div><div class="big">${H.filter(s=>s.date>=iso(l30)).length}</div><span>séances en 30 jours</span></div><div><div class="big">${lw?nf(lw.kg):'–'}</div><span>kg, dernier poids</span></div><div><div class="big">${lw&&w.length>1?(lw.kg-w[0].kg>0?'+':'')+nf(lw.kg-w[0].kg):'–'}</div><span>kg depuis le début</span></div></div>`,h];
+}
+function charts(){document.querySelectorAll('.chart').forEach(v=>{
+  const k=v.dataset.c;let p;
+  if(k==='ex'){const m={};hist(exSel).forEach(h=>{m[h.date]=Math.max(m[h.date]||0,...h.sets.map(e1))});p=Object.entries(m)}
+  else p=Object.entries(S.measures).filter(([,m])=>m[k]!=null).map(([d,m])=>[d,m[k]]);
+  p.sort((a,b)=>a[0]<b[0]?-1:1);const W=v.clientWidth,H=200;if(!p.length||!W)return;
+  v.setAttribute('viewBox',`0 0 ${W} ${H}`);v.setAttribute('role','img');v.setAttribute('aria-label',`De ${nf(p[0][1])} le ${fd(p[0][0])} à ${nf(p.slice(-1)[0][1])} le ${fd(p.slice(-1)[0][0])}`);
+  const ys=p.map(q=>q[1]);let lo=Math.min(...ys),hi=Math.max(...ys);const m=Math.max(1,(hi-lo)*.15);lo=Math.max(0,lo-m);hi+=m;
+  const t0=+day(p[0][0]),t1=+day(p.slice(-1)[0][0]),X=d=>t1===t0?W/2:46+(day(d)-t0)/(t1-t0)*(W-64),Y=y=>H-28-(y-lo)/(hi-lo)*(H-56);
+  let g=[lo,(lo+hi)/2,hi].map(y=>`<line x1="42" x2="${W}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="0" y="${Y(y)+4}">${nf(y)}</text>`).join('');
+  g+=`<polyline points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}" fill="none" stroke="var(--link)" stroke-width="3" stroke-linejoin="round"/>`+p.map(q=>`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${p.length>40?2:4}" fill="var(--link)"/>`).join('');
+  g+=t1===t0?`<text x="${W/2}" y="${H-4}" text-anchor="middle">${fd(p[0][0])}</text>`:`<text x="42" y="${H-4}">${fd(p[0][0])}</text><text x="${W}" y="${H-4}" text-anchor="end">${fd(p.slice(-1)[0][0])}</text>`;
+  v.innerHTML=g})}
+const ro=new ResizeObserver(()=>charts());ro.observe($('#main'));
+const exSum=x=>`${x.name||'Sans nom'}, ${x.sets} × ${x.min} à ${x.max}`;
+function vProg(){
+  const D=days(),F=[['sets','Séries'],['min','Rép. min'],['max','Rép. max'],['inc','Palier (kg)'],['rest','Repos (s)']];
+  let h=`<h2>Règles de progression</h2><p>Quand toutes les séries atteignent le haut de la fourchette avec au moins une répétition en réserve, la charge monte d’un palier. Sinon, elle reste la même et tu vises une répétition de plus.</p><p>Après deux séances de suite sous la fourchette, elle baisse d’environ 10 %. Ce sont des propositions : la charge reste modifiable à chaque série.</p>`;
+  D.forEach((d,a)=>{h+=`<h2>${esc(d.name)}</h2><label>Nom de la séance<input id="dn-${d.id}" data-d="${d.id}" data-p="name" value="${esc(d.name)}"></label><label style="margin-top:10px">Consigne<input id="dt-${d.id}" data-d="${d.id}" data-p="note" value="${esc(d.note)}"></label>`;
+    d.ex.forEach((x,i)=>{h+=`<details data-k="${x.id}" ${openEx===x.id?'open':''}><summary>${esc(exSum(x))}</summary><div data-day="${d.id}" data-x="${i}">${pic(x.name,'pic')}<label>Exercice<input id="n-${x.id}" data-p="name" value="${esc(x.name)}"></label><div class="g3">${F.map(([k,l])=>`<label>${l}<input id="${k}-${x.id}" data-p="${k}" inputmode="decimal" value="${esc(String(x[k]).replace('.',','))}"></label>`).join('')}</div><label>Remarque<input id="o-${x.id}" data-p="note" value="${esc(x.note)}"></label><label style="margin-top:10px">Remplaçants, séparés par des virgules<input id="a-${x.id}" data-p="alt" value="${esc(x.alt)}"></label><div class="row">${i?'<button data-act="xUp">Monter</button>':''}${i<d.ex.length-1?'<button data-act="xDn">Descendre</button>':''}<button class="del" data-act="xDel" data-arm>Supprimer</button></div></div></details>`});
+    h+=`<div class="row"><button data-act="xAdd" data-id="${d.id}">Ajouter un exercice</button>${a?`<button data-act="dUp" data-id="${d.id}">Avancer la séance</button>`:''}<button class="del" data-act="dDel" data-id="${d.id}" data-arm>Supprimer la séance</button></div>`});
+  if(D.length||net.state!=='load')h+='<div class="row" style="margin-top:32px"><button class="pri" data-act="dAdd">Créer une séance</button></div>';
+  h+=`<h2>Ce qui guide ce programme</h2><p>L’ACSM recommande de travailler chaque grand groupe musculaire au moins deux fois par semaine, avec environ 10 séries par semaine et par muscle pour la masse et des charges lourdes (environ 80 % du maximum) pour la force. <a href="https://acsm.org/resistance-training-guidelines-update-2026/">Recommandations 2026</a></p><p>Une méta-analyse associe un déficit d’environ 500 kcal par jour à l’absence de gain de masse maigre, alors que la force continue de progresser. Un déficit plus modéré est donc préférable pour viser les deux objectifs. <a href="https://portal.fis.tum.de/en/publications/energy-deficiency-impairs-resistance-training-gains-in-lean-mass-/">Résumé de l’étude</a></p><p>Renommer un exercice démarre un nouvel historique. En cas de douleur, arrête l’exercice et demande l’avis d’un professionnel de santé.</p><p class="soft small">Schémas : <a href="https://github.com/everkinetic/data">Everkinetic</a>, licence <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, recadrés et assemblés par deux. Les sept schémas simplifiés (Hip Thrust, Machine Hip Thrust, Machine Row, Machine Crunch, Cable Lateral Raise, Goblet Squat, Assisted Pull-Up) ont été dessinés pour cette app.</p>`;
+  return['<h1>Programme</h1><p>Chaque modification s’applique à la prochaine séance commencée.</p>',h];
+}
+
+/* Repos */
+let rest=0,rang=false;try{rest=+localStorage.getItem('muscu.rest')||0}catch(e){}
+function setRest(t){rest=t;rang=false;try{localStorage.setItem('muscu.rest',t)}catch(e){}tick()}
+function tick(){
+  const l=Math.ceil((rest-Date.now())/1000);$('#rest').hidden=!rest||l<-20;
+  if(l>0)$('#restT').textContent=Math.floor(l/60)+':'+pad(l%60);
+  else if(rest&&l>-20){$('#restT').textContent='Repos terminé';if(!rang){rang=true;$('#say').textContent='Repos terminé';try{navigator.vibrate?.([200,100,200])}catch(e){}}}
+}
+setInterval(tick,300);
+
+/* Actions */
+const cur=()=>tab()==='sea'?active():edit;
+const msg=t=>{const m=$('#msg');if(m){m.textContent=t;m.scrollIntoView({block:'center'})}};
+const swapDays=(a,b)=>{const x=S.days[a],y=S.days[b],o=x.order;x.order=y.order;y.order=o;put('days',a,x);put('days',b,y)};
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('button[data-act]');if(!b)return;
+  if('arm'in b.dataset&&!b.classList.contains('arm')){const t=b.textContent;b.classList.add('arm');b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent=t}},3500);return}
+  const a=b.dataset.act,id=cur(),s=id&&S.sessions[id],e=s?.entries[open],j=+b.dataset.j,save=()=>{put('sessions',id,s);render()};
+  const box=b.closest('[data-day]'),pd=box&&S.days[box.dataset.day],i=box&&+box.dataset.x;
+  const A={
+    restAdd(){setRest(Math.max(rest,Date.now())+3e4)},restEnd(){setRest(0)},
+    start(){if(active())return render();const d=S.days[b.dataset.id],n=new Date(),k=iso(n)+'-'+uid();open=0;swap=false;recap=null;put('sessions',k,{status:'active',dayId:b.dataset.id,name:d.name,dayNote:d.note||'',date:iso(n),start:+n,end:null,entries:d.ex.map(entry)});render();scrollTo(0,0)},
+    open(){open=+b.dataset.i===open?-1:+b.dataset.i;swap=false;render()},
+    kg(){const x=e.sets[j],st=e.t.inc||1;setKg(e,j,Math.max(0,Math.round(((x.kg||0)+st*b.dataset.d)*100)/100),true);put('sessions',id,s)},
+    tick(){const x=e.sets[j];if(!x.ok){for(const[f,p]of[['kg','kg'],['reps','re']])if(x[f]==null||f==='reps'&&!x[f]){const q=$(`#${p}-${open}-${j}`);q.classList.add('bad');q.focus();return}}
+      x.ok=!x.ok;if(x.ok&&s.status==='active')setRest(Date.now()+e.t.rest*1000);save()},
+    rir(){e.rir=+b.dataset.r;if(e.sets.every(x=>x.ok)&&s.status==='active'){const n=s.entries.findIndex(q=>!q.sets.every(x=>x.ok));if(n>=0)open=n}save();document.querySelector('.exo.open')?.scrollIntoView({block:'start'})},
+    addSet(){const l=e.sets.slice(-1)[0];e.sets.push({kg:l?.kg??null,reps:l?.reps??e.t.min,ok:false});save()},
+    rmSet(){e.sets.pop();save()},
+    swap(){swap=!swap;render()},
+    swapTo(){const n=(b.dataset.n||$('#swapName').value).trim();if(!n)return $('#swapName').focus();s.entries[open]=entry({...e.t,name:n,alt:[e.name,...e.alt.split(',').map(q=>q.trim()).filter(q=>q&&q!==n)].join(', ')});swap=false;save()},
+    addEx(){const n=$('#addName').value.trim();if(!n)return $('#addName').focus();s.entries.push(entry({name:n,sets:3,min:8,max:12,inc:2.5,rest:90}));open=s.entries.length-1;save()},
+    finish(){if(!s.entries.flatMap(oks).length)return msg('Aucune série validée. Coche au moins une série, ou supprime la séance.');
+      s.entries.forEach(q=>q.sets=q.sets.filter(x=>x.ok));s.entries=s.entries.filter(q=>q.sets.length);
+      if(s.status==='active'){s.status='done';s.end=Date.now();recap=id;setRest(0)}else edit=null;open=0;save();scrollTo(0,0)},
+    drop(){del('sessions',id);edit=null;setRest(0);render();scrollTo(0,0)},
+    edit(){edit=b.dataset.id;open=0;render();scrollTo(0,0)},
+    mSave(){const k=num($('#mKg').value),c=num($('#mCm').value);if(!k&&!c)return msg('Indique un poids ou un tour de taille.');const d=$('#mDate').value||iso(new Date()),o={...S.measures[d]};if(k)o.kg=k;if(c)o.cm=c;draft={};saveDraft();put('measures',d,o);render()},
+    mDel(){del('measures',b.dataset.id);render()},
+    csv(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',R=[['date','séance','exercice','série','kg','répétitions','réserve']];done().reverse().forEach(z=>z.entries.forEach(y=>y.sets.forEach((x,n)=>x.ok&&R.push([z.date,z.name,y.name,n+1,String(x.kg).replace('.',','),x.reps,y.rir]))));dl.save({filename:'seances-'+iso(new Date())+'.csv',data:'\ufeff'+R.map(r=>r.map(q).join(';')).join('\r\n')}).catch(()=>{})},
+    bakOut(){give('muscu-'+iso(new Date())+'.json',JSON.stringify({app:'muscu',v:1,at:Date.now(),S}),'application/json').then(()=>{bak=Date.now();try{localStorage.setItem('muscu.bak',bak)}catch(e){}render()}).catch(()=>{})},
+    bakGo(){if(!inc)return;S={days:inc.S.days,sessions:inc.S.sessions,measures:inc.S.measures};inc=null;edit=null;recap=null;keep();render();$('#bakMsg').textContent=lsOk?'Sauvegarde restaurée.':'Restaurée à l’écran, mais pas enregistrée.'},
+    xAdd(){const d=S.days[b.dataset.id],k=uid();d.ex.push({id:k,name:'Nouvel exercice',sets:3,min:8,max:12,inc:2.5,rest:90,note:'',alt:''});openEx=k;put('days',b.dataset.id,d);render();$('#n-'+k).select()},
+    xUp(){pd.ex.splice(i-1,0,pd.ex.splice(i,1)[0]);put('days',box.dataset.day,pd);render()},
+    xDn(){pd.ex.splice(i+1,0,pd.ex.splice(i,1)[0]);put('days',box.dataset.day,pd);render()},
+    xDel(){pd.ex.splice(i,1);put('days',box.dataset.day,pd);render()},
+    dAdd(){const k=uid(),D=days();put('days',k,{name:'Nouvelle séance',note:'',order:D.length?D.slice(-1)[0].order+1:0,ex:[]});render();$('#dn-'+k).focus()},
+    dUp(){const D=days(),n=D.findIndex(d=>d.id===b.dataset.id);swapDays(D[n].id,D[n-1].id);render()},
+    dDel(){del('days',b.dataset.id);render()}
+  };
+  A[a]?.();
+});
+function setKg(e,j,v,all){const old=e.sets[j].kg;e.sets.forEach((x,n)=>{if(n===j||n>j&&!x.ok&&(x.kg===old||x.kg==null)){x.kg=v;const q=$(`#kg-${open}-${n}`);if(q&&(all||n!==j))q.value=v==null?'':String(v).replace('.',',')}})}
+const saveDraft=()=>{try{localStorage.setItem('muscu.draft',JSON.stringify(draft))}catch(e){}};
+document.addEventListener('input',ev=>{
+  const t=ev.target,d=t.dataset;t.classList.remove('bad');
+  if('draft'in d){draft[t.id]=t.value;saveDraft();return}
+  if(t.id==='exSel'){exSel=t.value;t.blur();render();return}
+  if(t.id==='sDate'){if(t.value){const id=cur(),s=S.sessions[id];s.date=t.value;put('sessions',id,s)}return}
+  if(d.f){const id=cur(),s=S.sessions[id],e=s.entries[open],v=num(t.value);if(d.f==='kg')setKg(e,+d.j,v);else e.sets[d.j].reps=v==null?null:Math.round(v);if(v==null&&e.sets[d.j].ok){e.sets[d.j].ok=false;t.closest('.set').querySelector('.tick').setAttribute('aria-pressed','false')}put('sessions',id,s);return}
+  if(d.p){
+    if(d.d){const o=S.days[d.d];o[d.p]=t.value;put('days',d.d,o);return}
+    const box=t.closest('[data-day]'),o=S.days[box.dataset.day],x=o.ex[box.dataset.x];
+    if(/^(name|note|alt)$/.test(d.p))x[d.p]=t.value;
+    else{let v=num(t.value);if(v==null||d.p!=='inc'&&d.p!=='rest'&&v<1){t.classList.add('bad');return}x[d.p]=d.p==='inc'?v:Math.min(d.p==='sets'?12:999,Math.round(v))}
+    t.closest('details').querySelector('summary').textContent=exSum(x);put('days',box.dataset.day,o)}
+});
+document.addEventListener('change',ev=>{const t=ev.target,b=t.closest('[data-day]');if(!b||!/^(min|max)$/.test(t.dataset.p))return;
+  const o=S.days[b.dataset.day],x=o.ex[b.dataset.x];if(x.min>x.max){if(t.dataset.p==='min')x.max=x.min;else x.min=x.max;for(const k of['min','max'])$(`#${k}-${x.id}`).value=x[k];t.closest('details').querySelector('summary').textContent=exSum(x);put('days',b.dataset.day,o)}});
+document.addEventListener('focusin',e=>{if(e.target.dataset.f)e.target.select()});
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k){if(e.target.open)openEx=k;else if(openEx===k)openEx=null}},true);
+addEventListener('hashchange',()=>{edit=null;recap=null;open=0;swap=false;render();scrollTo(0,0)});
+render();tick();pics();boot();
+}
+</script></body></html>
