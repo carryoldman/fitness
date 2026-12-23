@@ -32,6 +32,8 @@ button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
 button.del{color:var(--red)}button.arm{background:#c8202c;border-color:#c8202c;color:#fff}
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px;box-shadow:0 0 0 2px #11162b}
 input,select{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--field);padding:8px 10px}
+input[type=date],select{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}input[type=date]{display:block;text-align:left}input::-webkit-date-and-time-value{text-align:left}
+select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(135deg,var(--soft) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat}
 input.bad{border:2px solid var(--red)}
 label{display:block;font-size:14px;color:var(--soft);font-weight:500}label>input,label>select{color:var(--ink);margin-top:4px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
@@ -304,8 +306,16 @@ function wkBars(){const C=car();if(!C.length)return'';const t={},d=day(wkOf(iso(
   for(let i=0;i<8;i++){W.unshift(iso(d));d.setDate(d.getDate()-7)}const mx=Math.max(goal(),...W.map(w=>t[w]||0));
   return`<h2>Cardio</h2><p class="soft small">Minutes par semaine, semaine du</p>${W.map(w=>`<div class="wk"><span>${day(w).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><div><i style="width:${(t[w]||0)/mx*100}%"></i></div><b>${nf(Math.round(t[w]||0))}</b></div>`).join('')}`+(()=>{const N=[...new Set(C.filter(perf).map(c=>c.act))];if(!N.length)return'';if(!N.includes(cSel))cSel=N[0];const L=C.filter(c=>c.act===cSel&&perf(c));
     return`<label style="margin-top:18px">Activité<select id="cSel">${N.map(n=>`<option ${n===cSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">${actOf(cSel).m==='min'?'Étages par minute':'Vitesse moyenne, km/h'}</p><svg class="chart" data-c="car"></svg>${L.some(c=>c.vm)?'<p class="soft small">Vitesse max, km/h</p><svg class="chart" data-c="cmax"></svg>':''}`})()}
-function profBox(){const p=S.prefs.profil||{},d=iso(new Date()),f=fatAt(d),g=mAt(d,'mg'),z=v=>v==null?'':String(v).replace('.',','),no=[!p.h&&'ta taille',!p.y&&'ton année de naissance',!kgAt(d)&&'ton poids',f==null&&'ta masse grasse (ou, sans balance, ton tour de taille et le choix homme ou femme)'].filter(Boolean);
-  return`<details id="prof" ${profOpen||no.length?'open':''}><summary>Ma taille et mon profil</summary><div><div class="g3"><label>Taille (cm)<input id="pH" inputmode="decimal" autocomplete="off" value="${z(p.h)}"></label><label>Né(e) en<input id="pY" inputmode="numeric" autocomplete="off" placeholder="année" value="${z(p.y)}"></label><label>Formule<select id="pS"><option value="">Choisir</option><option value="h" ${p.sx==='h'?'selected':''}>Homme</option><option value="f" ${p.sx==='f'?'selected':''}>Femme</option></select></label></div><p class="soft small">Sert à estimer les calories de musculation d’après tes charges et répétitions.${f!=null&&!g?' Masse grasse estimée avec ton tour de taille : '+nf(f)+' %.':''}</p>${no.length?`<p class="warn">Il manque ${no.join(', ')}.</p>`:''}<p id="pMsg" role="alert"></p><div class="row"><button class="pri" data-act="pSave">Enregistrer le profil</button></div></div></details>`}
+/* Ce qui manque : le poids est indispensable, le reste ne sert qu'à la formule détaillée */
+function profNote(){const p=S.prefs.profil||{},d=iso(new Date()),f=fatAt(d),g=mAt(d,'mg'),kg=kgAt(d),no=[!p.h&&'ta taille',!p.y&&'ton année de naissance',!g&&!p.sx&&'homme ou femme',!g&&!mAt(d,'cm')&&'ton tour de taille'].filter(Boolean);
+  return(kg?'':'<p class="warn">Il manque ton poids : sans lui, pas de calories.</p>')+(no.length?`<p>Pour un calcul plus précis en musculation, ajoute ${no.join(', ')}. Sans cela, l’app utilise une estimation plus simple.</p>`:f==null?'<p class="warn">Vérifie ta taille et ton tour de taille : la masse grasse estimée est impossible.</p>':kg?'<p>Profil complet : tes charges et répétitions sont prises en compte.</p>':'')+(f!=null&&!g?`<p class="soft small">Masse grasse estimée avec ton tour de taille : ${nf(f)} %.</p>`:'')+'<p class="soft small">Masse grasse et masse musculaire sont facultatives.</p>'}
+function profDone(){const p=S.prefs.profil||{},d=iso(new Date());return!!(p.h&&p.y&&kgAt(d)&&fatAt(d)!=null)}
+function profBox(){const p=S.prefs.profil||{},z=v=>v==null?'':String(v).replace('.',',');
+  return`<details id="prof" ${profOpen||!profDone()?'open':''}><summary>Ma taille et mon profil</summary><div><div class="g3"><label>Taille (cm)<input id="pH" inputmode="decimal" autocomplete="off" value="${z(p.h)}"></label><label>Né(e) en<input id="pY" inputmode="numeric" autocomplete="off" placeholder="année" value="${z(p.y)}"></label><label>Formule<select id="pS"><option value="">Choisir</option><option value="h" ${p.sx==='h'?'selected':''}>Homme</option><option value="f" ${p.sx==='f'?'selected':''}>Femme</option></select></label></div><div id="pNote">${profNote()}</div><p id="pMsg" role="status"></p><div class="row"><button class="pri" data-act="pSave">Enregistrer le profil</button></div></div></details>`}
+/* Lit le profil affiché : {o} ou {err} */
+function profRead(){const h=num($('#pH').value),y=num($('#pY').value),Y=new Date().getFullYear();
+  if(h!=null&&(h<120||h>230))return{err:'La taille se note en centimètres, par exemple 175.'};if(y!=null&&(y<Y-100||y>Y-14))return{err:'Vérifie l’année de naissance (quatre chiffres).'};
+  return{o:{h,y:y&&Math.round(y),sx:$('#pS').value||null}}}
 function kcalBox(){
   const H=done(),C=car();if(!H.length&&!C.length)return'';
   if(!kgAt(iso(new Date())))return'<h2>Calories estimées</h2><p>Note ton poids ci-dessus : le calcul en dépend.</p>';
@@ -467,9 +477,7 @@ document.addEventListener('click',ev=>{
       for(const k in F){const[id,lo,hi,t]=F[k],v=num($('#'+id).value);if(!v)continue;if(v<lo||v>hi){$('#'+id).classList.add('bad');return msg(t)}o[k]=v;any=true}
       if(!any)return msg('Indique au moins une mesure.');if(o.mm&&o.kg&&o.mm>=o.kg){$('#mMm').classList.add('bad');return msg('La masse musculaire doit être plus basse que le poids. Si ta balance l’affiche en %, convertis-la en kg.')}
       for(const k of['mKg','mCm','mMg','mMm','mDate'])delete draft[k];saveDraft();put('measures',d,o);render()},
-    pSave(){const h=num($('#pH').value),y=num($('#pY').value),Y=new Date().getFullYear(),bad=t=>{$('#pMsg').textContent=t};
-      if(h!=null&&(h<120||h>230))return bad('La taille se note en centimètres, par exemple 175.');if(y!=null&&(y<Y-100||y>Y-14))return bad('Vérifie l’année de naissance (quatre chiffres).');
-      profOpen=false;put('prefs','profil',{h,y:y&&Math.round(y),sx:$('#pS').value||null});render()},
+    pSave(){const q=profRead();if(q.err){$('#pMsg').textContent=q.err;return}profOpen=true;put('prefs','profil',q.o);render();$('#pMsg').textContent='Profil enregistré.'},
     mDel(){del('measures',b.dataset.id);render()},
     carAdd(){const q=carRead();if(q.err){$(q.f).classList.add('bad');return msg(q.err)}
       const o=q.o;if(kEd){o.date=$('#kDate').value||S.cardio[kEd].date;const k=kEd;kEd=null;kMsg='Séance corrigée.';put('cardio',k,o);render();return scrollTo(0,0)}
@@ -499,6 +507,7 @@ document.addEventListener('input',ev=>{
   const t=ev.target,d=t.dataset;t.classList.remove('bad');
   if('draft'in d){if(kEd)kE[t.id]=t.value;else{draft[t.id]=t.value;saveDraft()}if(t.id==='kAct'){kMsg='';t.blur();render()}if(/^k(Act|Min|Sec|Km|X|Max|Date)$/.test(t.id)){carLive();$('#msg').textContent=''}return}
   if(t.id==='cSel'){cSel=t.value;t.blur();render();return}
+  if(t.id==='pH'||t.id==='pY'||t.id==='pS'){const q=profRead();if(q.o){put('prefs','profil',q.o);$('#pNote').innerHTML=profNote()}$('#pMsg').textContent=q.o?'Enregistré.':'';return}
   if(t.id==='kGoal'){const v=num(t.value);if(v&&v<=2000)put('prefs','cardio',{...S.prefs.cardio,goal:Math.round(v)});return}
   if(t.id==='exSel'){exSel=t.value;t.blur();render();return}
   if(t.id==='cg'||t.id==='ck'||t.id==='cOnly'){if(t.id==='cg')cg=t.value;else if(t.id==='ck')ck=t.value;else cOnly=t.checked;cx=null;t.blur();render();return}
@@ -517,7 +526,7 @@ document.addEventListener('change',ev=>{const t=ev.target,b=t.closest('[data-day
   const o=S.days[b.dataset.day],x=o.ex[b.dataset.x];if(x.min>x.max){if(t.dataset.p==='min')x.max=x.min;else x.min=x.max;for(const k of['min','max'])$(`#${k}-${x.id}`).value=x[k];t.closest('details').querySelector('summary').textContent=exSum(x);put('days',b.dataset.day,o)}});
 document.addEventListener('focusin',e=>{if(e.target.dataset.f)e.target.select()});
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k){if(e.target.open)openEx=k;else if(openEx===k)openEx=null}},true);
-addEventListener('hashchange',()=>{edit=null;kEd=null;recap=null;open=0;swap=false;cx=null;render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{edit=null;profOpen=false;kEd=null;recap=null;open=0;swap=false;cx=null;render();scrollTo(0,0)});
 render();tick();pics();boot();
 }
 </script></body></html>
