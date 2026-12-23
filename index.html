@@ -46,7 +46,7 @@ label{display:block;font-size:14px;color:var(--soft);font-weight:500}label>input
 .set input{text-align:center;font-weight:600;font-size:18px;padding:6px 2px}.set button{padding:0;font-size:20px}
 .set.head{font-size:14px;color:var(--soft);margin:0}.set.head span{text-align:center}
 .set .tick[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
-.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+h4{font-size:16px;font-weight:600;margin:16px 0 0}h4+p{margin:2px 0 8px}.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}.nums .big{font-size:36px}.nums span{display:block;font-size:14px;color:var(--soft)}
 .chart{width:100%;height:200px;display:block;margin-top:8px}.chart text{font-size:13px;fill:var(--soft)}
 details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:13px 0;font-weight:600}
@@ -196,7 +196,7 @@ function vSession(id){
     if(o){
       h+=pic(e.name,'pic')+`<p class="why"><b>${e.t.sets} × ${e.t.min} à ${e.t.max}</b>, repos ${e.t.rest} s. ${past?'':esc(e.why)}${e.note?'<br>'+esc(e.note):''}</p><div class="set head"><span></span><span></span><span>kg</span><span></span><span>répét.</span><span>fait</span></div>`;
       e.sets.forEach((x,j)=>{h+=`<div class="set"><span>${j+1}</span><button data-act="kg" data-j="${j}" data-d="-1" aria-label="Moins de poids, série ${j+1}">−</button><input id="kg-${i}-${j}" data-f="kg" data-j="${j}" inputmode="decimal" autocomplete="off" aria-label="Poids en kg, série ${j+1}" value="${x.kg==null?'':esc(String(x.kg).replace('.',','))}"><button data-act="kg" data-j="${j}" data-d="1" aria-label="Plus de poids, série ${j+1}">+</button><input id="re-${i}-${j}" data-f="reps" data-j="${j}" inputmode="numeric" autocomplete="off" aria-label="Répétitions, série ${j+1}" value="${x.reps??''}"><button class="tick" data-act="tick" data-j="${j}" aria-pressed="${x.ok}" aria-label="Série ${j+1} faite">✓</button></div>`});
-      if(k)h+=`<p class="small">À la dernière série, combien de répétitions restaient possibles ?</p><div class="seg">${[0,1,2,3].map(r=>`<button data-act="rir" data-r="${r}" aria-pressed="${e.rir===r}">${r===3?'3 ou +':r}</button>`).join('')}</div>`;
+      h+=`<h4>Répétitions en réserve</h4><p class="small soft">Après la dernière série : combien aurais-tu pu en faire de plus ?</p><div class="seg" role="group" aria-label="Répétitions en réserve">${[0,1,2,3].map(r=>`<button data-act="rir" data-r="${r}" aria-pressed="${e.rir===r}">${r===3?'3 ou +':r}</button>`).join('')}</div>`;
       h+=`<div class="row"><button data-act="addSet">Ajouter une série</button>${e.sets.length>1&&!e.sets.slice(-1)[0].ok?'<button data-act="rmSet">Retirer une série</button>':''}${k?'':'<button data-act="swap">Remplacer</button>'}</div>`;
       if(swap&&!k)h+=`<div class="alts">${e.alt.split(',').map(a=>a.trim()).filter(Boolean).map(a=>`<button data-act="swapTo" data-n="${esc(a)}">${pic(a,'pic')}${esc(a)}</button>`).join('')}</div><label>Autre exercice<input id="swapName" autocomplete="off"></label><div class="row"><button data-act="swapTo">Utiliser cet exercice</button></div>`;
     }
@@ -277,7 +277,7 @@ document.addEventListener('click',ev=>{
     open(){open=+b.dataset.i===open?-1:+b.dataset.i;swap=false;render()},
     kg(){const x=e.sets[j],st=e.t.inc||1;setKg(e,j,Math.max(0,Math.round(((x.kg||0)+st*b.dataset.d)*100)/100),true);put('sessions',id,s)},
     tick(){const x=e.sets[j];if(!x.ok){for(const[f,p]of[['kg','kg'],['reps','re']])if(x[f]==null||f==='reps'&&!x[f]){const q=$(`#${p}-${open}-${j}`);q.classList.add('bad');q.focus();return}}
-      x.ok=!x.ok;if(x.ok&&s.status==='active')setRest(Date.now()+e.t.rest*1000);save()},
+      x.ok=!x.ok;if(x.ok&&s.status==='active')setRest(Date.now()+e.t.rest*1000);save();if(x.ok&&e.rir==null&&e.sets.every(q=>q.ok))$('.seg').scrollIntoView({block:'center'})},
     rir(){e.rir=+b.dataset.r;if(e.sets.every(x=>x.ok)&&s.status==='active'){const n=s.entries.findIndex(q=>!q.sets.every(x=>x.ok));if(n>=0)open=n}save();document.querySelector('.exo.open')?.scrollIntoView({block:'start'})},
     addSet(){const l=e.sets.slice(-1)[0];e.sets.push({kg:l?.kg??null,reps:l?.reps??e.t.min,ok:false});save()},
     rmSet(){e.sets.pop();save()},
