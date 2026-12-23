@@ -72,6 +72,8 @@ nav a[aria-current]{color:var(--ink);border-color:var(--yel)}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:16px}.chk input{width:22px;min-height:22px;height:22px;margin:0;flex:none;accent-color:var(--blue)}
 @media(min-width:600px){.cat{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.tabs button{flex:1 1 90px;background:none;color:#fff;border-color:#9db4f5;padding:8px}.tabs button[aria-pressed=true]{background:#fff;color:#11162b;border-color:#fff}
+.tabs button{flex-basis:70px;font-size:15px;padding:8px 4px}.prog{height:12px;border-radius:6px;background:#0f2c80;overflow:hidden}.prog i{display:block;height:100%;background:var(--yel)}
+.wk{display:grid;grid-template-columns:64px minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:14px;margin:6px 0}.wk div{background:var(--field);border-radius:4px;height:18px;overflow:hidden}.wk i{display:block;height:100%;background:var(--link)}.wk b{text-align:right}
 </style></head><body>
 <header><div class="wrap"><p id="sync" role="status">Chargement…</p><div id="top"></div></div></header>
 <main class="wrap" id="main"></main>
@@ -91,8 +93,8 @@ const slug=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerC
 const uid=()=>Math.random().toString(36).slice(2,9);
 
 /* Stockage : écrit d'abord sur l'appareil, puis envoie en ligne. */
-const COLS=['days','sessions','measures','prefs'], KEY='muscu.v1';
-let S={days:{},sessions:{},measures:{},prefs:{}}, dirty={}, rev=0, lsOk=true, db=null, dl=null;
+const COLS=['days','sessions','measures','prefs','cardio'], KEY='muscu.v1';
+let S={days:{},sessions:{},measures:{},prefs:{},cardio:{}}, dirty={}, rev=0, lsOk=true, db=null, dl=null;
 const loaded={}, net={state:'load'};
 try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o){S={...S,...o.S};dirty=o.dirty||{};rev=o.rev||0}}catch(e){lsOk=false}
 if(!Object.keys(S.days).length&&!Object.keys(S.sessions).length)S.days={"a": {"u": 1, "order": 0, "name": "Séance A", "note": "Échauffement : 5 minutes faciles, puis 2 séries légères avant les deux premiers exercices.", "ex": [{"id": "a1", "name": "Barbell Squat", "sets": 3, "min": 6, "max": 8, "inc": 5, "rest": 150, "note": "Note le poids total, barre comprise.", "alt": "Leg Press, Hack Squat"}, {"id": "a2", "name": "Barbell Bench Press", "sets": 3, "min": 6, "max": 8, "inc": 2.5, "rest": 150, "note": "Note le poids total, barre comprise.", "alt": "Dumbbell Bench Press, Machine Chest Press"}, {"id": "a3", "name": "Seated Cable Row", "sets": 3, "min": 8, "max": 10, "inc": 2.5, "rest": 120, "note": "", "alt": "Dumbbell Row, Machine Row"}, {"id": "a4", "name": "Leg Curl", "sets": 2, "min": 10, "max": 12, "inc": 2.5, "rest": 90, "note": "", "alt": ""}, {"id": "a5", "name": "Dumbbell Lateral Raise", "sets": 2, "min": 12, "max": 15, "inc": 1, "rest": 60, "note": "Note la charge d’un seul haltère.", "alt": "Cable Lateral Raise"}, {"id": "a6", "name": "Cable Crunch", "sets": 2, "min": 10, "max": 15, "inc": 2.5, "rest": 60, "note": "", "alt": "Machine Crunch"}]}, "b": {"u": 1, "order": 1, "name": "Séance B", "note": "Échauffement : 5 minutes faciles, puis 2 séries légères avant les deux premiers exercices.", "ex": [{"id": "b1", "name": "Romanian Deadlift", "sets": 3, "min": 8, "max": 10, "inc": 5, "rest": 150, "note": "Note le poids total, barre comprise.", "alt": "Dumbbell Romanian Deadlift"}, {"id": "b2", "name": "Dumbbell Shoulder Press", "sets": 3, "min": 8, "max": 10, "inc": 2, "rest": 120, "note": "Note la charge d’un seul haltère.", "alt": "Machine Shoulder Press"}, {"id": "b3", "name": "Lat Pulldown", "sets": 3, "min": 8, "max": 10, "inc": 2.5, "rest": 120, "note": "", "alt": "Assisted Pull-Up"}, {"id": "b4", "name": "Leg Press", "sets": 3, "min": 10, "max": 12, "inc": 5, "rest": 120, "note": "", "alt": "Dumbbell Lunge"}, {"id": "b5", "name": "Dumbbell Curl", "sets": 2, "min": 10, "max": 12, "inc": 1, "rest": 60, "note": "Note la charge d’un seul haltère.", "alt": "Cable Curl"}, {"id": "b6", "name": "Triceps Pushdown", "sets": 2, "min": 10, "max": 12, "inc": 2.5, "rest": 60, "note": "", "alt": ""}]}, "c": {"u": 1, "order": 2, "name": "Séance C", "note": "Échauffement : 5 minutes faciles, puis 2 séries légères avant les deux premiers exercices.", "ex": [{"id": "c1", "name": "Hack Squat", "sets": 3, "min": 8, "max": 10, "inc": 5, "rest": 150, "note": "", "alt": "Goblet Squat, Leg Press"}, {"id": "c2", "name": "Incline Dumbbell Press", "sets": 4, "min": 8, "max": 10, "inc": 2, "rest": 120, "note": "Note la charge d’un seul haltère.", "alt": "Machine Incline Press"}, {"id": "c3", "name": "Dumbbell Row", "sets": 3, "min": 8, "max": 10, "inc": 2, "rest": 90, "note": "Note la charge d’un seul haltère. Une série = les deux côtés.", "alt": "Machine Row"}, {"id": "c4", "name": "Hip Thrust", "sets": 3, "min": 8, "max": 10, "inc": 5, "rest": 120, "note": "Note le poids total, barre comprise.", "alt": "Machine Hip Thrust"}, {"id": "c5", "name": "Leg Curl", "sets": 2, "min": 10, "max": 12, "inc": 2.5, "rest": 90, "note": "", "alt": ""}, {"id": "c6", "name": "Machine Calf Raise", "sets": 2, "min": 10, "max": 15, "inc": 5, "rest": 60, "note": "", "alt": ""}]}};
@@ -113,12 +115,12 @@ async function give(name,data,type){
 }
 const isO=o=>o&&typeof o==='object'&&!Array.isArray(o),fin=v=>typeof v==='number'&&isFinite(v),opt=v=>v==null||fin(v),str=v=>typeof v==='string',ID=/^[\w-]{1,60}$/,DAY=/^\d{4}-\d\d-\d\d$/;
 function valid(o){
-  if(isO(o)&&isO(o.S)&&!o.S.prefs)o.S.prefs={};
+  if(isO(o)&&isO(o.S)){o.S.prefs=o.S.prefs||{};o.S.cardio=o.S.cardio||{}}
   if(!isO(o)||o.app!=='muscu'||!COLS.every(c=>isO(o.S&&o.S[c])&&Object.keys(o.S[c]).every(k=>ID.test(k)&&isO(o.S[c][k]))))return false;
   const tg=t=>isO(t)&&['sets','min','max','inc','rest'].every(k=>fin(t[k]));
   return Object.values(o.S.days).every(d=>str(d.name)&&fin(d.order)&&Array.isArray(d.ex)&&d.ex.every(x=>tg(x)&&str(x.name)&&ID.test(x.id)))
     &&Object.values(o.S.sessions).every(q=>str(q.name)&&DAY.test(q.date)&&fin(q.start)&&/^(active|done)$/.test(q.status)&&Array.isArray(q.entries)&&q.entries.every(e=>isO(e)&&str(e.name)&&str(e.alt)&&tg(e.t)&&Array.isArray(e.sets)&&e.sets.every(z=>isO(z)&&opt(z.kg)&&opt(z.reps)&&(!z.ok||fin(z.kg)&&fin(z.reps)))))
-    &&Object.entries(o.S.measures).every(([k,m])=>DAY.test(k)&&opt(m.kg)&&opt(m.cm))&&(!o.S.prefs.gym||isO(o.S.prefs.gym.off));
+    &&Object.entries(o.S.measures).every(([k,m])=>DAY.test(k)&&opt(m.kg)&&opt(m.cm))&&Object.values(o.S.cardio).every(c=>DAY.test(c.date)&&str(c.act)&&fin(c.min)&&opt(c.km)&&fin(c.lvl))&&(!o.S.prefs.gym||isO(o.S.prefs.gym.off));
 }
 let inc=null;
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.id!=='bakIn'||!t.files[0])return;let o=null;try{o=JSON.parse(await t.files[0].text())}catch(e){}
@@ -229,14 +231,32 @@ function render(){
   const[a,b]=id?vSession(id):t==='sea'?vHome():t==='evo'?vEvo():t==='cat'?vCat():vProg();
   $('#top').innerHTML=a;$('#main').innerHTML=b;status();charts();
 }
+/* Cardio : journal séparé, sans effet sur l'ordre A/B/C */
+const ACT=['Marche inclinée','Course','Vélo','Vélo elliptique','Rameur','Escalier','Natation','Autre'],INT=['Facile','Modéré','Intense'];
+const wkOf=d=>{const x=day(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return iso(x)};
+const car=()=>Object.entries(S.cardio).map(([id,c])=>({id,...c})).sort((a,b)=>a.date===b.date?(b.u||0)-(a.u||0):a.date<b.date?1:-1);
+const goal=()=>S.prefs.cardio?.goal||60;
+const cRow=c=>`<div class="pick"><span>${fd(c.date)}<br><b>${esc(c.act)}, ${nf(c.min)} min</b><br><span class="soft small">${esc(INT[c.lvl]||'')}${c.km?', '+nf(c.km)+' km':''}</span></span><button class="del" data-act="carDel" data-id="${c.id}" data-arm>Supprimer</button></div>`;
+const tabs=k=>`<div class="tabs" role="group" aria-label="Choisir une séance">${days().map(d=>[d.id,d.name]).concat([['cardio','Cardio']]).map(([i,n])=>`<button data-act="pv" data-id="${i}" aria-pressed="${i===k}">${esc(n)}</button>`).join('')}</div>`;
+function vCardio(){
+  const C=car(),w=C.filter(c=>wkOf(c.date)===wkOf(iso(new Date()))),m=w.reduce((a,c)=>a+c.min,0),g=goal(),sel=(id,L,d)=>`<select id="${id}" data-draft>${L.map((l,i)=>`<option value="${i}" ${+(draft[id]??d)===i?'selected':''}>${l}</option>`).join('')}</select>`;
+  return[tabs('cardio')+`<h1>Cardio</h1><div class="nums" style="--soft:#dfe7ff"><div><div class="big">${nf(m)}</div><span>min cette semaine</span></div><div><div class="big">${w.length}</div><span>séance${w.length>1?'s':''}</span></div><div><div class="big">${nf(g)}</div><span>min visées</span></div></div><div class="prog" role="img" aria-label="${Math.round(m/g*100)} % de l’objectif"><i style="width:${Math.min(100,m/g*100)}%"></i></div>`,
+  `<h2>Noter une séance</h2><div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label>Activité${sel('kAct',ACT,0)}</label><label>Intensité${sel('kLvl',INT,1)}</label><label>Durée (min)<input id="kMin" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kMin)}"></label><label>Distance (km), facultatif<input id="kKm" data-draft inputmode="decimal" autocomplete="off" value="${esc(draft.kKm)}"></label></div><label>Date, si ce n’est pas aujourd’hui<input id="kDate" data-draft type="date" value="${esc(draft.kDate)}"></label><p id="msg" role="alert"></p><div class="row"><button class="pri" data-act="carAdd">Enregistrer</button></div><p class="soft small">Modéré : tu peux parler, mais pas chanter. Intense : seulement quelques mots à la fois.</p>
+  <label>Objectif par semaine (min)<input id="kGoal" inputmode="numeric" value="${nf(g)}"></label>
+  <h2>Séances de cardio</h2>${C.length?C.slice(0,40).map(cRow).join(''):'<p>Aucune séance notée.</p>'}`];
+}
+function wkBars(){const C=car();if(!C.length)return'';const t={},d=day(wkOf(iso(new Date()))),W=[];C.forEach(c=>t[wkOf(c.date)]=(t[wkOf(c.date)]||0)+c.min);
+  for(let i=0;i<8;i++){W.unshift(iso(d));d.setDate(d.getDate()-7)}const mx=Math.max(goal(),...W.map(w=>t[w]||0));
+  return`<h2>Cardio</h2><p class="soft small">Minutes par semaine, semaine du</p>${W.map(w=>`<div class="wk"><span>${day(w).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><div><i style="width:${(t[w]||0)/mx*100}%"></i></div><b>${nf(t[w]||0)}</b></div>`).join('')}`}
 function vHome(){
+  if(pv==='cardio')return vCardio();
   const D=days(),nx=nextDay(),n=D.find(d=>d.id===pv)||nx;
   if(!n)return[`<h1>Carnet de muscu</h1>${bar([0,0,0,0])}`,net.state==='load'?'<p>Chargement du programme…</p>':net.state==='off'?'<p>Le programme n’a pas pu être chargé. Vérifie le réseau ; la page réessaie toute seule.</p>':'<h2>Aucune séance au programme</h2><p>Crée ta première séance dans l’onglet <a href="#programme">Programme</a>.</p>'];
   const all=real(n),R=all.filter(q=>q.x),miss=all.filter(q=>!q.x).map(q=>q.from.name);const wk=new Date();wk.setDate(wk.getDate()-(wk.getDay()+6)%7);const c=done().filter(s=>s.date>=iso(wk)).length;
   const r=recap&&S.sessions[recap];let rc='';
   if(r){const o=r.entries.flatMap(oks),pr=r.entries.filter(e=>{const h=hist(e.name),m=h.find(q=>q.id===recap);return m&&h.length>1&&h.every(q=>q.id===recap||q.kg<m.kg)}).map(e=>e.name);
     rc=`<h2>Séance enregistrée</h2><div class="nums"><div><div class="big">${Math.max(1,Math.round((r.end-r.start)/6e4))}</div><span>minutes</span></div><div><div class="big">${o.length}</div><span>séries</span></div><div><div class="big">${nf(o.reduce((a,s)=>a+s.kg*s.reps,0))}</div><span>kg × répétitions</span></div></div>${pr.length?`<p>Charge la plus haute enregistrée : ${pr.map(esc).join(', ')}.</p>`:''}`}
-  return[(D.length>1?`<div class="tabs" role="group" aria-label="Choisir une séance">${D.map(d=>`<button data-act="pv" data-id="${d.id}" aria-pressed="${d.id===n.id}">${esc(d.name)}</button>`).join('')}</div>`:'')+`<p>${n.id===nx.id?'Prochaine séance':'Aperçu. Prochaine séance prévue : '+esc(nx.name)}</p><h1>${esc(n.name)}</h1>${bar(R.map(()=>1))}<p>${R.length} exercices, ${R.reduce((a,q)=>a+q.x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
+  return[tabs(n.id)+`<p>${n.id===nx.id?'Prochaine séance':'Aperçu. Prochaine séance prévue : '+esc(nx.name)}</p><h1>${esc(n.name)}</h1>${bar(R.map(()=>1))}<p>${R.length} exercices, ${R.reduce((a,q)=>a+q.x.sets,0)} séries. ${c?`${c} séance${c>1?'s':''} faite${c>1?'s':''} cette semaine.`:'Aucune séance faite cette semaine.'}</p><button class="go" data-act="start" data-id="${n.id}">Commencer</button>`,
   rc+`<h2>Au menu</h2>${miss.length?`<p class="warn">Aucune alternative disponible pour ${miss.map(esc).join(', ')} : non inclus.</p>`:''}${R.map(({x,from})=>{const s=suggest(x);return`<div class="pick">${pic(x.name,'th')}<div><b>${esc(x.name)}</b><br><span class="soft">${x.sets} × ${x.min} à ${x.max}</span>${from?`<br><span class="soft small">À la place de ${esc(from.name)}</span>`:''}</div><b>${s.kg==null?'à trouver':nf(s.kg)+' kg'}</b></div>`}).join('')}`];
 }
 function vSession(id){
@@ -286,7 +306,7 @@ function vEvo(){
   if(w.length)h+='<p class="soft small">Poids, kg</p><svg class="chart" data-c="kg"></svg>';
   if(M.some(m=>m.cm!=null))h+='<p class="soft small">Tour de taille, cm</p><svg class="chart" data-c="cm"></svg>';
   if(M.length)h+=`<details><summary>Toutes les mesures (${M.length})</summary><div>${M.slice().reverse().map(m=>`<div class="pick"><span>${fd(m.date)}<br><b>${[m.kg!=null&&nf(m.kg)+' kg',m.cm!=null&&nf(m.cm)+' cm'].filter(Boolean).join(', ')}</b></span><button class="del" data-act="mDel" data-id="${m.date}" data-arm>Supprimer</button></div>`).join('')}</div></details>`;
-  h+='<h2>Force par exercice</h2>';
+  h+=wkBars()+'<h2>Force par exercice</h2>';
   if(exSel){const q=hist(names[exSel]);h+=`<label>Exercice<select id="exSel">${Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${esc(k)}" ${k===exSel?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="soft small">Maximum estimé sur une répétition, kg (formule d’Epley : une estimation, pas une mesure)</p><svg class="chart" data-c="ex"></svg>${q.slice(0,5).map(x=>`<div class="pick"><span>${fd(x.date)}</span><b>${setTxt(x)}</b></div>`).join('')}`}
   else h+='<p>Les courbes apparaîtront après ta première séance terminée.</p>';
   h+=`<h2>Séances passées</h2>${H.length?H.slice(0,60).map(s=>`<div class="pick"><span>${fd(s.date)}<br><b>${esc(s.name)}</b></span><button data-act="edit" data-id="${s.id}">Voir ou corriger</button></div>`).join(''):'<p>Aucune séance terminée.</p>'}`;
@@ -370,11 +390,14 @@ document.addEventListener('click',ev=>{
       if(s.status==='active'){s.status='done';s.end=Date.now();recap=id;setRest(0)}else edit=null;open=0;save();scrollTo(0,0)},
     drop(){del('sessions',id);edit=null;setRest(0);render();scrollTo(0,0)},
     edit(){edit=b.dataset.id;open=0;render();scrollTo(0,0)},
-    mSave(){const k=num($('#mKg').value),c=num($('#mCm').value);if(!k&&!c)return msg('Indique un poids ou un tour de taille.');const d=$('#mDate').value||iso(new Date()),o={...S.measures[d]};if(k)o.kg=k;if(c)o.cm=c;draft={};saveDraft();put('measures',d,o);render()},
+    mSave(){const k=num($('#mKg').value),c=num($('#mCm').value);if(!k&&!c)return msg('Indique un poids ou un tour de taille.');const d=$('#mDate').value||iso(new Date()),o={...S.measures[d]};if(k)o.kg=k;if(c)o.cm=c;for(const k of['mKg','mCm','mDate'])delete draft[k];saveDraft();put('measures',d,o);render()},
     mDel(){del('measures',b.dataset.id);render()},
+    carAdd(){const m=num($('#kMin').value),k=num($('#kKm').value);if(!m||m>1000){$('#kMin').classList.add('bad');return msg('Indique la durée en minutes.')}
+      const o={date:$('#kDate').value||iso(new Date()),act:ACT[$('#kAct').value],lvl:+$('#kLvl').value,min:m};if(k)o.km=k;for(const q of['kMin','kKm','kDate'])delete draft[q];saveDraft();put('cardio',o.date+'-'+uid(),o);render()},
+    carDel(){del('cardio',b.dataset.id);render()},
     csv(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',R=[['date','séance','exercice','série','kg','répétitions','réserve']];done().reverse().forEach(z=>z.entries.forEach(y=>y.sets.forEach((x,n)=>x.ok&&R.push([z.date,z.name,y.name,n+1,String(x.kg).replace('.',','),x.reps,y.rir]))));dl.save({filename:'seances-'+iso(new Date())+'.csv',data:'\ufeff'+R.map(r=>r.map(q).join(';')).join('\r\n')}).catch(()=>{})},
     bakOut(){give('muscu-'+iso(new Date())+'.json',JSON.stringify({app:'muscu',v:1,at:Date.now(),S}),'application/json').then(()=>{bak=Date.now();try{localStorage.setItem('muscu.bak',bak)}catch(e){}render()}).catch(()=>{})},
-    bakGo(){if(!inc)return;S={days:inc.S.days,sessions:inc.S.sessions,measures:inc.S.measures,prefs:inc.S.prefs};inc=null;edit=null;recap=null;keep();render();$('#bakMsg').textContent=lsOk?'Sauvegarde restaurée.':'Restaurée à l’écran, mais pas enregistrée.'},
+    bakGo(){if(!inc)return;S={days:inc.S.days,sessions:inc.S.sessions,measures:inc.S.measures,prefs:inc.S.prefs,cardio:inc.S.cardio};inc=null;edit=null;recap=null;keep();render();$('#bakMsg').textContent=lsOk?'Sauvegarde restaurée.':'Restaurée à l’écran, mais pas enregistrée.'},
     xAdd(){const d=S.days[b.dataset.id],k=uid();d.ex.push({id:k,name:'Nouvel exercice',sets:3,min:8,max:12,inc:2.5,rest:90,note:'',alt:''});openEx=k;put('days',b.dataset.id,d);render();$('#n-'+k).select()},
     xUp(){pd.ex.splice(i-1,0,pd.ex.splice(i,1)[0]);put('days',box.dataset.day,pd);render()},
     xDn(){pd.ex.splice(i+1,0,pd.ex.splice(i,1)[0]);put('days',box.dataset.day,pd);render()},
@@ -390,6 +413,7 @@ const saveDraft=()=>{try{localStorage.setItem('muscu.draft',JSON.stringify(draft
 document.addEventListener('input',ev=>{
   const t=ev.target,d=t.dataset;t.classList.remove('bad');
   if('draft'in d){draft[t.id]=t.value;saveDraft();return}
+  if(t.id==='kGoal'){const v=num(t.value);if(v&&v<=2000)put('prefs','cardio',{...S.prefs.cardio,goal:Math.round(v)});return}
   if(t.id==='exSel'){exSel=t.value;t.blur();render();return}
   if(t.id==='cg'||t.id==='ck'||t.id==='cOnly'){if(t.id==='cg')cg=t.value;else if(t.id==='ck')ck=t.value;else cOnly=t.checked;cx=null;t.blur();render();return}
   if(t.id==='swapKeep'){swapKeep=t.checked;return}
