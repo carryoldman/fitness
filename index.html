@@ -51,7 +51,8 @@ label{display:block;font-size:14px;color:var(--soft);font-weight:500}label>input
 h4{font-size:16px;font-weight:600;margin:16px 0 0}h4+p{margin:2px 0 8px}.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}.nums .big{font-size:36px}.nums span{display:block;font-size:14px;color:var(--soft)}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px;font-size:14px}.leg span{display:inline-flex;align-items:center;gap:6px}
-.chart{width:100%;height:200px;display:block;margin-top:8px}.chart text{font-size:13px;fill:var(--soft)}
+.tipT{display:flex;flex-wrap:wrap;gap:2px 14px;margin:4px 0 0;font-size:14px;min-height:20px}.tipT span{display:inline-flex;align-items:center;gap:5px}
+.chart{width:100%;height:200px;display:block;margin-top:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.chart text{font-size:13px;fill:var(--soft)}
 details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:13px 0;font-weight:600}
 details>div{padding-bottom:16px}
 a{color:var(--link)}
@@ -138,7 +139,7 @@ async function boot(){net.state='ok';const ac=active();if(ac)subst(ac);dl={save:
 }
 /* Nouvelle version installée : recharge tout de suite, sauf pendant une séance ou une saisie (alors au prochain retour dans l'app) */
 let swNew=false;const swGo=()=>{if(swNew&&!active()&&!kEd&&!typing())location.reload()};
-const BUILD='2026-12-24T11:35:33Z',verTxt=()=>new Date(BUILD).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const BUILD='2026-12-24T12:34:27Z',verTxt=()=>new Date(BUILD).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 function vBak(){const n=done().length,old=n&&(Date.now()-bak)/864e5>14;
   return`<h2>Sauvegarde</h2><p>Tes données sont uniquement sur ce téléphone. Exporte une sauvegarde de temps en temps et garde-la dans Fichiers ou envoie-la-toi.</p><p class="${old?'':'soft'}">${bak?'Dernier export : '+new Date(bak).toLocaleDateString('fr-FR'):'Aucun export pour l’instant'}.${old?' <b>Pense à en faire un.</b>':''}</p><div class="row"><button class="pri" data-act="bakOut">Exporter une sauvegarde</button></div><label>Restaurer une sauvegarde<input id="bakIn" type="file" accept=".json,application/json"></label><p id="bakMsg" role="alert">${incTxt()}</p><div class="row"><button id="bakGo" class="del" data-act="bakGo" ${inc?'':'hidden'}>Remplacer mes données</button></div><p class="soft small" id="ver">Version de l’app : ${verTxt()}</p>`}
 
@@ -435,7 +436,21 @@ function charts(){document.querySelectorAll('.chart').forEach(v=>{
   let g=[lo,(lo+hi)/2,hi].map(y=>`<line x1="42" x2="${W}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="0" y="${Y(y)+4}">${nf(y)}</text>`).join('');
   L.forEach(({p,c,f})=>{const r=p.length>40?2:4;g+=`<polyline points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`+p.map(q=>mark(f,X(q[0]),Y(q[1]),r,c)).join('')});
   g+=t1===t0?`<text x="${W/2}" y="${H-4}" text-anchor="middle">${fd(d0)}</text>`:`<text x="42" y="${H-4}">${fd(d0)}</text><text x="${W}" y="${H-4}" text-anchor="end">${fd(d1)}</text>`;
-  v.innerHTML=g})}
+  v.innerHTML=g+'<g class="tip"></g>';v._d={L,X,Y,H,W,u:chU(k)};tipDraw(v)})}
+/* Unité affichée au toucher */
+const chU=k=>({kg:'kg',cm:'cm',ex:'kg',car:actOf(cSel).m==='min'?'étages/min':'km/h',cmax:'km/h',pu:'rép.',comp:kgV()?'kg':'%'})[k]||'';
+/* Toucher une courbe : ligne verticale et valeurs du jour le plus proche ; retoucher le même jour ferme */
+function tip(v,cx){const o=v._d;if(!o)return;const r=v.getBoundingClientRect(),x=(cx-r.left)*o.W/r.width,D=[...new Set(o.L.flatMap(s=>s.p.map(q=>q[0])))];
+  const d=D.reduce((a,b)=>Math.abs(o.X(b)-x)<Math.abs(o.X(a)-x)?b:a);v._sel=v._sel===d?null:d;tipDraw(v)}
+/* Redessine la sélection : la courbe est refaite à chaque changement de taille de la page */
+function tipDraw(v){const o=v._d,d=v._sel,t=v.querySelector('.tip'),n=v.nextElementSibling,old=n?.classList.contains('tipT')?n:null;
+  const R=o&&d?o.L.map(s=>[s,s.p.find(q=>q[0]===d)]).filter(q=>q[1]):[];if(!R.length){v._sel=null;if(t)t.innerHTML='';old?.remove();return}
+  const px=o.X(d);t.innerHTML=`<line x1="${px}" x2="${px}" y1="8" y2="${o.H-28}" stroke="var(--soft)" stroke-dasharray="3 3"/>`+R.map(([s,q])=>mark(s.f,px,o.Y(q[1]),6,s.c)).join('');
+  const lines=[fd(d),...R.map(([s,q])=>(s.n?s.n+' ':'')+nf(q[1])+' '+o.u)];
+  let p=old;if(!p){p=document.createElement('p');p.className='tipT';p.setAttribute('aria-live','polite');v.after(p)}
+  p.innerHTML=`<b>${esc(lines[0])}</b>`+R.map(([s,q])=>`<span>${s.n?`<svg width="12" height="12" aria-hidden="true" style="overflow:visible">${mark(s.f,6,6,4.5,s.c).replace(/stroke="var\(--bg\)" stroke-width="2"/,'')}</svg>${esc(s.n)} `:''}<b>${nf(q[1])} ${esc(o.u)}</b></span>`).join('');
+  v.setAttribute('aria-description',lines.join(', '))}
+document.addEventListener('click',e=>{const v=e.target.closest?.('.chart');if(v)tip(v,e.clientX)});
 const ro=new ResizeObserver(()=>charts());ro.observe($('#main'));
 const exSum=x=>`${x.name||'Sans nom'}, ${x.sets} × ${x.min} à ${x.max}`;
 function vProg(){
