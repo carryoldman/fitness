@@ -132,10 +132,15 @@ document.addEventListener('change',async ev=>{const t=ev.target;if(t.id!=='bakIn
   inc=o;$('#bakMsg').textContent=incTxt();$('#bakGo').hidden=false});
 async function boot(){net.state='ok';const ac=active();if(ac)subst(ac);dl={save:o=>give(o.filename,o.data,'text/csv')};refresh();
   try{navigator.storage?.persist?.()}catch(e){}
-  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker'in navigator){const W=navigator.serviceWorker;let had=!!W.controller;
+    W.register('sw.js',{updateViaCache:'none'}).then(r=>{const u=()=>r.update().catch(()=>{});u();document.addEventListener('visibilitychange',()=>{if(!document.hidden){u();swGo()}})}).catch(()=>{});
+    W.addEventListener('controllerchange',()=>{if(!had){had=true;return}swNew=true;swGo()})}
 }
+/* Nouvelle version installée : recharge tout de suite, sauf pendant une séance ou une saisie (alors au prochain retour dans l'app) */
+let swNew=false;const swGo=()=>{if(swNew&&!active()&&!kEd&&!typing())location.reload()};
+const BUILD='2026-12-24T11:35:33Z',verTxt=()=>new Date(BUILD).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 function vBak(){const n=done().length,old=n&&(Date.now()-bak)/864e5>14;
-  return`<h2>Sauvegarde</h2><p>Tes données sont uniquement sur ce téléphone. Exporte une sauvegarde de temps en temps et garde-la dans Fichiers ou envoie-la-toi.</p><p class="${old?'':'soft'}">${bak?'Dernier export : '+new Date(bak).toLocaleDateString('fr-FR'):'Aucun export pour l’instant'}.${old?' <b>Pense à en faire un.</b>':''}</p><div class="row"><button class="pri" data-act="bakOut">Exporter une sauvegarde</button></div><label>Restaurer une sauvegarde<input id="bakIn" type="file" accept=".json,application/json"></label><p id="bakMsg" role="alert">${incTxt()}</p><div class="row"><button id="bakGo" class="del" data-act="bakGo" ${inc?'':'hidden'}>Remplacer mes données</button></div>`}
+  return`<h2>Sauvegarde</h2><p>Tes données sont uniquement sur ce téléphone. Exporte une sauvegarde de temps en temps et garde-la dans Fichiers ou envoie-la-toi.</p><p class="${old?'':'soft'}">${bak?'Dernier export : '+new Date(bak).toLocaleDateString('fr-FR'):'Aucun export pour l’instant'}.${old?' <b>Pense à en faire un.</b>':''}</p><div class="row"><button class="pri" data-act="bakOut">Exporter une sauvegarde</button></div><label>Restaurer une sauvegarde<input id="bakIn" type="file" accept=".json,application/json"></label><p id="bakMsg" role="alert">${incTxt()}</p><div class="row"><button id="bakGo" class="del" data-act="bakGo" ${inc?'':'hidden'}>Remplacer mes données</button></div><p class="soft small" id="ver">Version de l’app : ${verTxt()}</p>`}
 
 /* Répertoire : groupe -> nom|matériel */
 const KIT={b:'Barre',h:'Haltères',m:'Machine',p:'Poulie',c:'Poids du corps'};
